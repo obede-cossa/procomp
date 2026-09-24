@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   ProComputers — design tokens
+   ----------------------------------------------------------------------------
+   The palette is the brand's: sage #8CAD56 and purple #7B76AC, with #A8C777
+   and #9B96B8 as their light counterparts.
+
+   Note on the sage: it only reaches ~2.4:1 against white, so it is a FILL, not
+   a text colour. Text on a sage panel is --on-brand (near-black); sage-coloured
+   text on a light ground uses --brand-ink, a darkened derivative that clears
+   4.5:1. Getting this backwards is the one way to make the brand unreadable.
+
+   Light values live on :root, dark values in the media query. Because @theme
+   below is `inline`, Tailwind emits var(--surface) rather than a baked colour,
+   so `bg-surface` follows the theme with no `dark:` twin anywhere in the JSX.
+   The old components' `dark:` classes still work; they are just no longer
+   needed for anything defined here.
+   ========================================================================== */
+:root {
+  --brand: #8cad56;
+  --brand-ink: #55702e; /* sage darkened — for text on a light ground */
+  --brand-tint: #e4efcf;
+  --brand-line: #b7ce8e;
+  --on-brand: #1b2110; /* sage is light: it takes dark text */
+
+  --accent: #7b76ac;
+  --accent-ink: #55508a;
+  --accent-tint: #e5e3f0;
+  --on-accent: #ffffff;
+
+  --ink: #22252a;
+  --ink-2: #5a6067; /* olive-leaning greys, not neutral */
+  --ink-3: #8a9099;
+
+  --page: #f3f5ed; /* a visible sage cast around white product cards */
+  --surface: #ffffff;
+  --surface-2: #eaf0df;
+  --line: #e2e5da;
+  --line-strong: #cbd0c0;
+
+  --ok: #2f7d4f;
+  --ok-tint: #e6f2ea;
+  --warn: #9a6b15;
+  --warn-tint: #fbf1dc;
+  --off: #6b7280;
+  --off-tint: #f1f3ec;
+}
+
+/*
+   Three states, not two. An explicit choice stamps data-theme on <html>; the
+   default "system" setting stamps nothing, and only prefers-color-scheme
+   separates light from dark there.
+
+     :root                                  the complete light palette
+     @media dark + :not([data-theme=light]) system dark, unless light was chosen
+     :root[data-theme="dark"]               the toggle wins over a light OS
+
+   The dark values are written twice on purpose. CSS has no way to share a
+   declaration block between a media query and a plain selector, and the
+   alternative — defining a colour only inside one of those blocks — is the
+   classic unreadable-artifact bug: in the un-stamped state it never applies and
+   the page renders one theme's text on the other theme's ground.
+   ========================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand: #a8c777;
+    --brand-ink: #a8c777;
+    --brand-tint: #242a1b;
+    --brand-line: #3c4a28;
+    --on-brand: #16180f;
+
+    --accent: #9b96b8;
+    --accent-ink: #9b96b8;
+    --accent-tint: #24232c;
+    --on-accent: #1a1926;
+
+    --ink: #eceee8;
+    --ink-2: #a6ada2;
+    --ink-3: #757c74;
+
+    --page: #161814;
+    --surface: #1d201b;
+    --surface-2: #242822;
+    --line: #30352d;
+    --line-strong: #454b41;
+
+    --ok: #7fc79b;
+    --ok-tint: #1b2a21;
+    --warn: #e0b461;
+    --warn-tint: #2b2416;
+    --off: #8a918a;
+    --off-tint: #242822;
+  }
+}
+
+:root[data-theme="dark"] {
+  --brand: #a8c777;
+  --brand-ink: #a8c777;
+  --brand-tint: #242a1b;
+  --brand-line: #3c4a28;
+  --on-brand: #16180f;
+
+  --accent: #9b96b8;
+  --accent-ink: #9b96b8;
+  --accent-tint: #24232c;
+  --on-accent: #1a1926;
+
+  --ink: #eceee8;
+  --ink-2: #a6ada2;
+  --ink-3: #757c74;
+
+  --page: #161814;
+  --surface: #1d201b;
+  --surface-2: #242822;
+  --line: #30352d;
+  --line-strong: #454b41;
+
+  --ok: #7fc79b;
+  --ok-tint: #1b2a21;
+  --warn: #e0b461;
+  --warn-tint: #2b2416;
+  --off: #8a918a;
+  --off-tint: #242822;
+}
+
+@theme inline {
+  /*
+    Body stays on the system stack — the reasoning below still holds for the
+    connections this catalogue is read over. The display face is the one
+    exception, loaded through next/font in layout.tsx at two weights (~50KB
+    total, subset to latin) because the page needs one voice with character and
+    the alternative was a system-font wordmark that reads as unfinished.
+
+    next/font self-hosts at build time, so there is no third-party request and
+    no layout shift; the cost is the woff2 bytes and nothing else. Do not add
+    weights without checking that cost again.
+  */
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-line: var(--brand-line);
+  --color-on-brand: var(--on-brand);
+
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-tint: var(--accent-tint);
+  --color-on-accent: var(--on-accent);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-off: var(--off);
+  --color-off-tint: var(--off-tint);
+}
+
+html {
+  font-family: var(--font-sans);
+  background: var(--page);
+  color: var(--ink);
+}
+
+.brand-canvas {
+  background-image:
+    radial-gradient(circle at 4% 18%, color-mix(in srgb, var(--brand) 16%, transparent) 0, transparent 25rem),
+    radial-gradient(circle at 96% 42%, color-mix(in srgb, var(--accent) 14%, transparent) 0, transparent 28rem);
+  background-attachment: fixed;
+}
+
+/* The header always sits on a dark brand gradient, so its controls use one
+   local light-on-dark palette regardless of the selected page theme. */
+.brand-header {
+  --surface: #ffffff;
+  --surface-2: #f4f5ef;
+  --line: #dfe3d7;
+  --ink: #22252a;
+  --ink-2: rgba(255, 255, 255, 0.78);
+  --ink-3: #767c73;
+}
+
+.hero-stage::after {
+  position: absolute;
+  inset: -60% -20%;
+  z-index: 1;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 12%) 49%, transparent 56%);
+  animation: hero-glint 7s ease-in-out infinite;
+}
+
+@keyframes hero-glint {
+  0%, 42% { transform: translateX(-35%); }
+  75%, 100% { transform: translateX(35%); }
+}
+
+@keyframes brand-ticker {
+  to { transform: translateX(calc(-50% - 1rem)); }
+}
+
+.brand-ticker-track {
+  animation: brand-ticker 24s linear infinite;
+}
+
+.brand-ticker:hover .brand-ticker-track {
+  animation-play-state: paused;
+}
+
+.category-grid li:nth-child(3n + 2) a {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-tint);
+}
+
+.category-grid li:nth-child(3n + 2) a:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Every surface, border and text colour changes in the same frame, so a short
+   crossfade reads as one deliberate switch instead of a repaint glitch. Kept
+   off inputs and images, where a fading caret or photo looks broken, and
+   disabled entirely under prefers-reduced-motion below. */
+html,
+body,
+header,
+footer,
+a,
+button,
+article,
+section,
+nav,
+li,
+div,
+span,
+p,
+h1,
+h2,
+h3 {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+/* Product descriptions arrive from PHC in ALL CAPS with long unbroken model
+   codes — "PMALAPORTRED15\"BLU", "GX40X54263". Without this they push the card
+   wider than its column. */
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Prices, unit counts and facet counts all line up in columns. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* The category rail and the nav strip scroll sideways on a phone; a visible
+   scrollbar across the middle of the page looks like a rendering fault. */
+.no-bar {
+  scrollbar-width: none;
+}
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The home-page shelf moves like a shop window. The second copy is identical,
+   so translating exactly half the track produces a seamless loop. */
+@keyframes product-rail {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 0.375rem));
+  }
+}
+
+.product-rail {
+  mask-image: linear-gradient(to right, transparent, black 2rem, black calc(100% - 2rem), transparent);
+}
+
+.product-rail-track {
+  animation: product-rail 34s linear infinite;
+}
+
+@media (max-width: 640px) {
+  .product-rail {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    mask-image: none;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .product-rail-track {
+    animation-duration: 27s;
+  }
+
+  .product-rail-track > div > a {
+    scroll-snap-align: start;
+  }
+}
