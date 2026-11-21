@@ -1,53 +1,63 @@
 import Link from "next/link";
 
-import type { Brand, Category, ProductType } from "@/lib/api";
+import type { CatalogView, Count } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
 import { formatUnits } from "@/lib/product";
-import { hrefWith, toParams, type CatalogFilters } from "@/lib/filters";
+import { hrefWith, toParams, toggle, type CatalogFilters } from "@/lib/filters";
 
-/** How many brands to list before hiding the tail behind a details element. */
-const BRANDS_SHOWN = 12;
+/** Brands listed under a category in the tree before "ver mais". */
+const TREE_BRANDS_SHOWN = 6;
+/** Rows in a checkbox facet before the rest fold away. */
+const FACET_SHOWN = 8;
 
-/*
-  Product types are capped harder than brands, and on purpose. The distribution
-  is not a gentle curve: TONER has 445 in stock, TINTEIRO 265, and then it drops
-  to 16 and keeps falling through 130-odd types holding one or two units each.
-  Showing ten covers essentially the whole shop; showing all of them would bury
-  the two that are the business.
-*/
-const TYPES_SHOWN = 10;
+function Mark({ kind, on }: { kind: "check" | "radio"; on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={[
+        "grid size-4 shrink-0 place-items-center border text-[10px] leading-none transition-colors",
+        kind === "radio" ? "rounded-full" : "rounded-[4px]",
+        on ? "border-brand bg-brand text-on-brand" : "border-line-strong bg-surface",
+      ].join(" ")}
+    >
+      {on ? (kind === "radio" ? <span className="size-1.5 rounded-full bg-on-brand" /> : "✓") : null}
+    </span>
+  );
+}
 
+/** A filter row. Links, not inputs, so the panel works with JavaScript off. */
 function Option({
   href,
   label,
   count,
   active,
-  indented = false,
+  mark,
 }: {
   href: string;
   label: string;
-  /** Omitted where a count would be meaningless — the in-stock toggle, for one. */
   count?: number;
   active: boolean;
-  indented?: boolean;
+  /** Checkbox for "any of", radio for "one of", nothing for plain navigation. */
+  mark?: "check" | "radio";
 }) {
   return (
     <Link
       href={href}
-      className={["flex items-center rounded px-2 py-1 text-sm transition-colors",
-        indented ? "pl-5" : "",
-        active
+      scroll={false}
+      aria-current={active ? "true" : undefined}
+      className={[
+        "flex items-center gap-2 rounded px-2 py-1 text-sm transition-colors",
+        active && !mark
           ? "bg-brand-tint font-semibold text-brand-ink ring-1 ring-brand-line"
-          : "text-ink-2 hover:bg-surface-2",
+          : active
+            ? "font-semibold text-ink"
+            : "text-ink-2 hover:bg-surface-2",
       ].join(" ")}
     >
+      {mark ? <Mark kind={mark} on={active} /> : null}
       <span className="truncate">{label}</span>
       {count === undefined ? null : (
-        <span
-          className={["ml-auto pl-2 text-[11px] tabular-nums",
-            active ? "opacity-60" : "text-ink-3",
-          ].join(" ")}
-        >
+        <span className="ml-auto pl-2 text-[11px] text-ink-3 tabular-nums">
           {formatUnits(count)}
         </span>
       )}
@@ -58,327 +68,252 @@ function Option({
 function Section({
   title,
   children,
+  action,
 }: {
   title: string;
   children: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-ink-2 uppercase">
-        {title}
-      </h3>
+    <section className="flex flex-col gap-0.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
+      <div className="flex items-baseline justify-between px-2 pb-1.5">
+        <h3 className="text-[11px] font-semibold tracking-wide text-ink-2 uppercase">{title}</h3>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-export function FilterPanel({
-  categories,
-  brands,
-  types,
-  filters,
+/** The first `shown` rows, and the rest behind a native disclosure. */
+function Folded<T>({
+  items,
+  shown,
+  more,
+  render,
 }: {
-  categories: Category[];
-  brands: Brand[];
-  types: ProductType[];
-  filters: CatalogFilters;
+  items: T[];
+  shown: number;
+  more: string;
+  render: (item: T) => React.ReactNode;
 }) {
-  // Counts follow the in-stock toggle, so the sidebar never promises 48 laptops
-  // when the grid beside it can only show 5.
-  const count = (inStock: number, total: number) =>
-    filters.inStock ? inStock : total;
-
-  /*
-    The facets are computed over the whole catalogue, narrowed only by stock. So
-    the moment another filter is active they stop matching the grid: with
-    "Compatíveis" selected, TONER truthfully holds 7 products but clicking it
-    yields 4.
-
-    Computing every facet against every other active filter means the API
-    recounting on each request. Until that is worth doing, a section shows its
-    counts only while no filter outside that section is narrowing the results —
-    a missing number is honest, a wrong one is not.
-  */
-  const narrowing = {
-    q: Boolean(filters.q),
-    place: Boolean(filters.category || filters.family),
-    brand: Boolean(filters.brand),
-    type: Boolean(filters.type),
-    origin: filters.original !== undefined,
-    photo: Boolean(filters.withImage),
-    price: filters.minPrice !== undefined || filters.maxPrice !== undefined,
-  };
-  const exactFor = (own: keyof typeof narrowing) =>
-    Object.entries(narrowing).every(([key, active]) => key === own || !active);
-
-  const placeCount = exactFor("place");
-  const brandCount = exactFor("brand");
-  const typeCount = exactFor("type");
-
-  const visibleCategories = categories.filter(
-    (c) => count(c.productsInStock, c.products) > 0,
-  );
-  const visibleBrands = brands.filter(
-    (b) => count(b.productsInStock, b.products) > 0,
-  );
-  const visibleTypes = types.filter(
-    (ty) => count(ty.productsInStock, ty.products) > 0,
-  );
-
-  /* The origin toggle is only meaningful where consumables are in play. Showing
-     "Originals / Compatibles" while someone browses laptops would offer a
-     choice that silently empties the grid, because is_original is NULL on
-     anything that is not a cartridge. */
-  const cartridgeContext =
-    filters.original !== undefined ||
-    (filters.type
-      ? ["TONER", "TINTEIRO", "FITA"].includes(filters.type.toUpperCase())
-      : visibleTypes.some((ty) => ["TONER", "TINTEIRO"].includes(ty.productType)));
-
-  // Price inputs post as a plain GET form, so the panel works with JavaScript off
-  // and needs no client component. Other active filters ride along as hidden fields.
-  const carried = toParams({
-    ...filters,
-    minPrice: undefined,
-    maxPrice: undefined,
-    page: 1,
-  });
-
-  /*
-    Below `lg` this panel is around thirty rows tall — left expanded it pushes
-    every product off the first screen, so on narrow viewports it starts collapsed
-    and is always open from `lg` up.
-
-    The toggle is a checkbox and a label rather than a client component: the panel
-    stays server-rendered, works with JavaScript off, and costs no hydration. The
-    trade-off is that the panel closes again on navigation — which on a phone is
-    what you want anyway, since applying a filter should reveal the results.
-  */
   return (
-    <aside className="w-full lg:w-60 lg:shrink-0">
+    <>
+      {items.slice(0, shown).map(render)}
+      {items.length > shown ? (
+        <details className="group/more">
+          <summary className="cursor-pointer list-none rounded px-2 py-1 text-sm font-medium text-brand-ink hover:bg-surface-2 group-open/more:hidden">
+            {more} ({items.length - shown})
+          </summary>
+          <div className="flex flex-col gap-0.5">{items.slice(shown).map(render)}</div>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+export function FilterPanel({
+  filters,
+  view,
+}: {
+  filters: CatalogFilters;
+  view: CatalogView;
+}) {
+  const { facets, department } = view;
+
+  /* Moving to another category starts that category fresh: an HP filter carried
+     from Toners into Celulares would silently hide Samsung and Apple. */
+  const inDepartment = (slug: string | undefined, brands: string[] = []) =>
+    hrefWith(filters, {
+      dept: slug,
+      types: [],
+      brands,
+      original: undefined,
+      category: undefined,
+      family: undefined,
+    });
+
+  const selectedBrand = (value: string) => filters.brands.includes(value);
+  const brandRow = (brand: Count) => (
+    <Option
+      key={brand.value}
+      href={hrefWith(filters, { brands: toggle(filters.brands, brand.value) })}
+      label={brand.label}
+      count={brand.count}
+      active={selectedBrand(brand.value)}
+      mark="check"
+    />
+  );
+
+  const priceActive = filters.minPrice !== undefined || filters.maxPrice !== undefined;
+
+  // Price inputs post as a plain GET form, so the panel needs no client code.
+  // Other active filters ride along as hidden fields.
+  const carried = toParams({ ...filters, minPrice: undefined, maxPrice: undefined, page: 1 });
+
+  return (
+    <aside className="w-full lg:w-64 lg:shrink-0">
+      {/*
+        Collapsed below `lg`: open, the panel is taller than the screen and hides
+        every product. A checkbox and label rather than a client component, so it
+        stays server-rendered and closes again after a filter is applied.
+      */}
       <input type="checkbox" id="filters-toggle" className="peer sr-only" />
       <label
         htmlFor="filters-toggle"
         className="flex cursor-pointer items-center justify-between rounded-md border border-line-strong
                    px-3 py-2 text-sm font-medium select-none peer-focus-visible:outline-2
                    peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent
-                   peer-checked:[&_span]:rotate-45
-                   lg:hidden"
+                   peer-checked:[&_span]:rotate-45 lg:hidden"
       >
         {t("filters.title")}
-        {/* A plus that turns into a close cross when the panel is open. */}
-        <span
-          aria-hidden="true"
-          className="text-lg leading-none text-ink-3 transition-transform"
-        >
+        <span aria-hidden="true" className="text-lg leading-none text-ink-3 transition-transform">
           +
         </span>
       </label>
 
-      <div className="mt-4 hidden flex-col gap-6 peer-checked:flex lg:mt-0 lg:flex">
-        <Section title={t("filters.availability")}>
-          <Option
-            href={hrefWith(filters, { inStock: true })}
-            label={t("filters.inStockOnly")}
-            active={filters.inStock}
-          />
-          <Option
-            href={hrefWith(filters, { inStock: false })}
-            label={t("filters.showAll")}
-            active={!filters.inStock}
-          />
-        </Section>
+      <div className="mt-4 hidden flex-col gap-4 peer-checked:flex lg:mt-0 lg:flex">
 
-        {/* Photography. Its own section rather than folded into availability:
-            both narrow what is worth looking at, but they are different
-            questions and mixing them in one list reads as one toggle.
-
-            Turning it on also turns in-stock back on, because the storefront
-            has to scan the whole matching set to filter by image and the
-            out-of-stock catalogue is four times larger. Enforcing that in the
-            link is honest; letting it silently truncate would not be. */}
-        <Section title={t("filters.photos")}>
-          <Option
-            href={hrefWith(filters, { withImage: undefined })}
-            label={t("filters.anyPhoto")}
-            active={!filters.withImage}
-          />
-          <Option
-            href={hrefWith(filters, { withImage: true, inStock: true })}
-            label={t("filters.withPhoto")}
-            active={Boolean(filters.withImage)}
-          />
-        </Section>
-
-        {visibleTypes.length > 0 ? (
-          <Section title={t("filters.productTypes")}>
-            <Option
-              href={hrefWith(filters, { type: undefined, original: undefined })}
-              label={t("filters.allTypes")}
-              active={!filters.type}
-            />
-            {visibleTypes.slice(0, TYPES_SHOWN).map((ty) => (
-              <Option
-                key={ty.productType}
-                href={hrefWith(filters, {
-                  type: filters.type === ty.productType ? undefined : ty.productType,
-                })}
-                label={ty.productType}
-                count={typeCount ? count(ty.productsInStock, ty.products) : undefined}
-                active={filters.type === ty.productType}
-              />
-            ))}
-
-            {visibleTypes.length > TYPES_SHOWN ? (
-              <details>
-                <summary className="cursor-pointer list-none rounded px-2 py-1 text-sm text-ink-2 hover:bg-surface-2">
-                  {t("filters.moreTypes")} ({visibleTypes.length - TYPES_SHOWN})
-                </summary>
-                <div className="mt-1 flex flex-col gap-0.5">
-                  {visibleTypes.slice(TYPES_SHOWN).map((ty) => (
-                    <Option
-                      key={ty.productType}
-                      href={hrefWith(filters, {
-                        type: filters.type === ty.productType ? undefined : ty.productType,
-                      })}
-                      label={ty.productType}
-                      count={typeCount ? count(ty.productsInStock, ty.products) : undefined}
-                      active={filters.type === ty.productType}
-                    />
-                  ))}
-                </div>
-              </details>
-            ) : null}
-          </Section>
-        ) : null}
-
-        {/* Original vs compatible. 340 in-stock originals against 374
-            compatibles, so this is the most consequential choice on the site —
-            the same printer takes an 11.850 MT original or a 2.974 MT Protoner. */}
-        {cartridgeContext ? (
-          <Section title={t("filters.origin")}>
-            <Option
-              href={hrefWith(filters, { original: undefined })}
-              label={t("filters.anyOrigin")}
-              active={filters.original === undefined}
-            />
-            <Option
-              href={hrefWith(filters, { original: true })}
-              label={t("filters.originalOnly")}
-              active={filters.original === true}
-            />
-            <Option
-              href={hrefWith(filters, { original: false })}
-              label={t("filters.compatibleOnly")}
-              active={filters.original === false}
-            />
-          </Section>
-        ) : null}
-
+        {/* Category, then its brands — the way people shop here: "a laptop",
+            then "an HP one". Every category opens without leaving the page, so
+            the brands on offer are visible before committing to a click. */}
         <Section title={t("filters.categories")}>
           <Option
-            href={hrefWith(filters, { category: undefined, family: undefined })}
+            href={inDepartment(undefined)}
             label={t("filters.allCategories")}
-            count={
-              placeCount
-                ? visibleCategories.reduce(
-                    (sum, c) => sum + count(c.productsInStock, c.products),
-                    0,
-                  )
-                : undefined
-            }
-            active={!filters.category && !filters.family}
+            active={!department && !filters.category && !filters.family}
           />
-          {visibleCategories.map((category) => {
-            const selected = filters.category === category.code;
+          {facets.departments.map(({ department: d, count, brands }) => {
+            const open = department?.slug === d.slug;
             return (
-              <div key={category.code} className="flex flex-col gap-0.5">
-                <Option
-                  href={hrefWith(filters, {
-                    category: category.code,
-                    family: undefined,
-                  })}
-                  label={category.name ?? category.code}
-                  count={placeCount ? count(category.productsInStock, category.products) : undefined}
-                  active={selected && !filters.family}
-                />
-                {/* Children appear only for the open category — a flat list of every
-                  family at once would be 29 rows of noise. */}
-                {selected
-                  ? category.families
-                      .filter(
-                        (family) =>
-                          count(family.productsInStock, family.products) > 0,
-                      )
-                      .map((family) => (
-                        <Option
-                          key={family.code}
-                          href={hrefWith(filters, {
-                            category: category.code,
-                            family: family.code,
-                          })}
-                          label={family.name ?? family.code}
-                          count={placeCount ? count(family.productsInStock, family.products) : undefined}
-                          active={filters.family === family.code}
-                          indented
-                        />
-                      ))
-                  : null}
-              </div>
+              <details key={d.slug} open={open} className="group/dept">
+                <summary
+                  className={[
+                    "flex cursor-pointer list-none items-center gap-1 rounded pr-1 text-sm",
+                    open ? "font-semibold text-ink" : "text-ink-2 hover:bg-surface-2",
+                  ].join(" ")}
+                >
+                  <Link
+                    href={inDepartment(d.slug)}
+                    scroll={false}
+                    className="min-w-0 flex-1 truncate px-2 py-1 hover:underline"
+                  >
+                    {d.name}
+                  </Link>
+                  <span className="text-[11px] font-normal text-ink-3 tabular-nums">
+                    {formatUnits(count)}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="grid size-5 place-items-center text-ink-3 transition-transform group-open/dept:rotate-90"
+                  >
+                    ›
+                  </span>
+                </summary>
+
+                <div className="mb-1 ml-3 flex flex-col gap-0.5 border-l border-line pl-1">
+                  <Option
+                    href={inDepartment(d.slug)}
+                    label={t("filters.allBrands")}
+                    active={open && filters.brands.length === 0}
+                  />
+                  <Folded
+                    items={brands}
+                    shown={TREE_BRANDS_SHOWN}
+                    more={t("filters.moreBrands")}
+                    render={(brand) => (
+                      <Option
+                        key={brand.value}
+                        href={inDepartment(d.slug, [brand.value])}
+                        label={brand.label}
+                        count={brand.count}
+                        active={
+                          open && filters.brands.length === 1 && filters.brands[0] === brand.value
+                        }
+                      />
+                    )}
+                  />
+                </div>
+              </details>
             );
           })}
         </Section>
 
-        {visibleBrands.length > 0 ? (
-          <Section title={t("filters.brands")}>
-            {visibleBrands.slice(0, BRANDS_SHOWN).map((brand) => (
-              <Option
-                key={brand.brand}
-                href={hrefWith(filters, {
-                  brand:
-                    filters.brand === brand.brand ? undefined : brand.brand,
-                })}
-                label={brand.brand}
-                count={brandCount ? count(brand.productsInStock, brand.products) : undefined}
-                active={filters.brand === brand.brand}
-              />
-            ))}
-
-            {visibleBrands.length > BRANDS_SHOWN ? (
-              <details className="group">
-                <summary className="cursor-pointer list-none rounded px-2 py-1 text-sm text-ink-2 hover:bg-surface-2">
-                  {t("filters.moreBrands")} (
-                  {visibleBrands.length - BRANDS_SHOWN})
-                </summary>
-                <div className="mt-1 flex flex-col gap-0.5">
-                  {visibleBrands.slice(BRANDS_SHOWN).map((brand) => (
-                    <Option
-                      key={brand.brand}
-                      href={hrefWith(filters, {
-                        brand:
-                          filters.brand === brand.brand
-                            ? undefined
-                            : brand.brand,
-                      })}
-                      label={brand.brand}
-                      count={count(brand.productsInStock, brand.products)}
-                      active={filters.brand === brand.brand}
-                    />
-                  ))}
-                </div>
-              </details>
-            ) : null}
+        {facets.types.length > 1 || filters.types.length > 0 ? (
+          <Section title={t("filters.productTypes")}>
+            <Folded
+              items={facets.types}
+              shown={FACET_SHOWN}
+              more={t("filters.moreTypes")}
+              render={(type) => (
+                <Option
+                  key={type.value}
+                  href={hrefWith(filters, { types: toggle(filters.types, type.value) })}
+                  label={type.label}
+                  count={type.count}
+                  active={filters.types.includes(type.value)}
+                  mark="check"
+                />
+              )}
+            />
           </Section>
         ) : null}
 
-        <Section title={t("filters.price")}>
-          <form
-            action="/produtos"
-            method="get"
-            className="flex flex-col gap-2 px-2 pt-1"
+        {facets.brands.length > 0 ? (
+          <Section
+            title={department ? `${t("filters.brands")} · ${department.name}` : t("filters.brands")}
+            action={
+              filters.brands.length > 0 ? (
+                <Link
+                  href={hrefWith(filters, { brands: [] })}
+                  scroll={false}
+                  className="text-[11px] text-brand-ink underline underline-offset-2"
+                >
+                  {t("filters.clear")}
+                </Link>
+              ) : null
+            }
           >
-            {[...carried.entries()].map(([key, value]) => (
-              <input key={key} type="hidden" name={key} value={value} />
+            {/* Ticked brands first, so a choice never hides inside "ver mais". */}
+            <Folded
+              items={[
+                ...facets.brands.filter((b) => selectedBrand(b.value)),
+                ...facets.brands.filter((b) => !selectedBrand(b.value)),
+              ]}
+              shown={Math.max(FACET_SHOWN, filters.brands.length)}
+              more={t("filters.moreBrands")}
+              render={brandRow}
+            />
+          </Section>
+        ) : null}
+
+        <Section
+          title={t("filters.price")}
+          action={
+            priceActive ? (
+              <Link
+                href={hrefWith(filters, { minPrice: undefined, maxPrice: undefined })}
+                scroll={false}
+                className="text-[11px] text-brand-ink underline underline-offset-2"
+              >
+                {t("filters.clear")}
+              </Link>
+            ) : null
+          }
+        >
+          {facets.prices.map((band) => (
+            <Option
+              key={band.label}
+              href={hrefWith(filters, { minPrice: band.min, maxPrice: band.max })}
+              label={band.label}
+              count={band.count}
+              active={filters.minPrice === band.min && filters.maxPrice === band.max}
+              mark="radio"
+            />
+          ))}
+          <form action="/produtos" method="get" className="flex flex-col gap-2 px-2 pt-2">
+            {[...carried.entries()].map(([key, value], index) => (
+              <input key={`${key}-${index}`} type="hidden" name={key} value={value} />
             ))}
             <div className="flex items-center gap-2">
               <input
@@ -386,10 +321,11 @@ export function FilterPanel({
                 name="minPrice"
                 min={0}
                 step="1"
+                inputMode="numeric"
                 defaultValue={filters.minPrice ?? ""}
                 aria-label={t("filters.priceMin")}
                 placeholder={t("filters.priceMin")}
-                className="w-full rounded border border-line-strong px-2 py-1 text-sm tabular-nums"
+                className="w-full min-w-0 rounded border border-line-strong bg-surface px-2 py-1 text-sm tabular-nums"
               />
               <span className="text-ink-3">–</span>
               <input
@@ -397,19 +333,69 @@ export function FilterPanel({
                 name="maxPrice"
                 min={0}
                 step="1"
+                inputMode="numeric"
                 defaultValue={filters.maxPrice ?? ""}
                 aria-label={t("filters.priceMax")}
                 placeholder={t("filters.priceMax")}
-                className="w-full rounded border border-line-strong px-2 py-1 text-sm tabular-nums"
+                className="w-full min-w-0 rounded border border-line-strong bg-surface px-2 py-1 text-sm tabular-nums"
               />
+              <button
+                type="submit"
+                aria-label={t("filters.apply")}
+                className="shrink-0 rounded border border-line-strong px-2 py-1 text-sm hover:border-brand"
+              >
+                OK
+              </button>
             </div>
-            <button
-              type="submit"
-              className="rounded border border-line-strong px-2 py-1 text-sm hover:border-brand"
-            >
-              {t("filters.apply")}
-            </button>
           </form>
+        </Section>
+
+        {/* Original vs compatible — the same printer takes an 11.850 MT original
+            or a 2.974 MT Protoner, so this is the decision for consumables. It
+            only shows while cartridges are in view. */}
+        {facets.origin ? (
+          <Section title={t("filters.origin")}>
+            <Option
+              href={hrefWith(filters, { original: undefined })}
+              label={t("filters.anyOrigin")}
+              active={filters.original === undefined}
+              mark="radio"
+            />
+            {facets.origin.original > 0 || filters.original === true ? (
+            <Option
+              href={hrefWith(filters, { original: true })}
+              label={t("filters.originalOnly")}
+              count={facets.origin.original}
+              active={filters.original === true}
+              mark="radio"
+            />
+            ) : null}
+            {facets.origin.compatible > 0 || filters.original === false ? (
+            <Option
+              href={hrefWith(filters, { original: false })}
+              label={t("filters.compatibleOnly")}
+              count={facets.origin.compatible}
+              active={filters.original === false}
+              mark="radio"
+            />
+            ) : null}
+          </Section>
+        ) : null}
+
+        <Section title={t("filters.availability")}>
+          <Option
+            href={hrefWith(filters, { inStock: filters.inStock ? false : true })}
+            label={t("filters.inStockOnly")}
+            active={filters.inStock}
+            mark="check"
+          />
+          <Option
+            href={hrefWith(filters, { withImage: filters.withImage ? undefined : true })}
+            label={t("filters.withPhoto")}
+            count={facets.withImage}
+            active={Boolean(filters.withImage)}
+            mark="check"
+          />
         </Section>
       </div>
     </aside>

@@ -2,6 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { Product } from "@/lib/api";
+import type { CotacaoEntrega } from "@/lib/delivery";
 import { formatPrice } from "@/lib/product";
 import { normalizarTelefone, QTY_MAX, validar } from "@/lib/reserva-tipos";
 
@@ -51,10 +52,12 @@ export interface ReservaValida {
   email: string;
   nuit: string | null;
   itens: ItemValidado[];
+  descontoPack?: number;
+  entrega?: CotacaoEntrega & { morada: string };
 }
 
 export function totalDo(r: ReservaValida): number {
-  return r.itens.reduce((soma, i) => soma + i.produto.price * i.qty, 0);
+  return r.itens.reduce((soma, i) => soma + i.produto.price * i.qty, 0) - (r.descontoPack ?? 0) + (r.entrega?.taxa ?? 0);
 }
 
 /** True when any line has to be moved before the customer can collect. It is
@@ -138,6 +141,8 @@ export async function registarPedido(r: ReservaValida): Promise<void> {
     id: r.id,
     em: r.criadoEm,
     total: totalDo(r),
+    descontoPack: r.descontoPack ?? 0,
+    entrega: r.entrega ?? null,
     precisaTransferencia: precisaTransferencia(r),
     itens: r.itens.map((i) => ({
       ref: i.produto.ref,
@@ -172,6 +177,16 @@ function esc(s: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function entregaTexto(r: ReservaValida): string {
+  return r.entrega
+    ? `Entrega: ${r.entrega.nome} · Origem: ${r.entrega.origem}\nMorada: ${r.entrega.morada}\nTaxa de entrega: ${formatPrice(r.entrega.taxa)}`
+    : "Levantamento na loja (grátis)";
+}
+
+function entregaHtml(r: ReservaValida): string {
+  return `<p style="white-space:pre-line">${esc(entregaTexto(r))}</p>`;
 }
 
 /**
@@ -218,7 +233,9 @@ export function emailVendas(r: ReservaValida) {
     aviso,
     "",
     ...r.itens.map((i, n) => linhaTexto(i, n + 1) + "\n"),
+    ...(r.descontoPack ? [`Desconto pack (15%): −${formatPrice(r.descontoPack)}`] : []),
     `TOTAL   ${formatPrice(total)}`,
+    entregaTexto(r),
     "",
     `Cliente    ${r.nome}`,
     `Telefone   ${r.telefone}`,
@@ -274,6 +291,7 @@ export function emailVendas(r: ReservaValida) {
       <td style="padding:0 10px 4px;text-align:right">Valor</td>
     </tr>
     ${r.itens.map(linhaHtml).join("")}
+    ${r.descontoPack ? `<tr><td colspan="2">Desconto pack (15%)</td><td align="right">−${esc(formatPrice(r.descontoPack))}</td></tr>` : ""}
     <tr>
       <td colspan="2" style="padding:10px;border-top:2px solid #22252a;font-weight:700">TOTAL</td>
       <td style="padding:10px;border-top:2px solid #22252a;text-align:right;font-weight:700;white-space:nowrap">
@@ -282,6 +300,7 @@ export function emailVendas(r: ReservaValida) {
     </tr>
   </table>
 
+  ${entregaHtml(r)}
   <table style="border-collapse:collapse;font-size:14px;margin-top:18px">
     <tr><td style="padding:3px 16px 3px 0;color:#5a6067">Cliente</td><td><strong>${esc(r.nome)}</strong></td></tr>
     <tr><td style="padding:3px 16px 3px 0;color:#5a6067">Telefone</td><td><a href="tel:${esc(r.telefone)}">${esc(r.telefone)}</a></td></tr>
@@ -321,12 +340,14 @@ export function emailCliente(r: ReservaValida) {
       (i) => `${i.qty} x ${i.produto.name}\n    ${formatPrice(i.produto.price * i.qty)}`,
     ),
     "",
+    ...(r.descontoPack ? [`Desconto pack (15%): −${formatPrice(r.descontoPack)}`] : []),
     `Total: ${formatPrice(total)}`,
+    entregaTexto(r),
     "",
     "Um colega vai confirmar a disponibilidade e responder-te por telefone ou",
     "email. Só depois dessa confirmação os artigos ficam guardados em teu nome.",
     "",
-    "Não é preciso pagar nada agora — pagas ao balcão quando levantares.",
+    r.entrega ? "Não é preciso pagar nada agora. A equipa confirmará o prazo de entrega e a forma de pagamento." : "Não é preciso pagar nada agora — pagas ao balcão quando levantares.",
     "",
     "ProComputers · Maputo",
   ].join("\n");
@@ -348,6 +369,7 @@ export function emailCliente(r: ReservaValida) {
     </tr>`,
       )
       .join("")}
+    ${r.descontoPack ? `<tr><td>Desconto pack (15%)</td><td align="right">−${esc(formatPrice(r.descontoPack))}</td></tr>` : ""}
     <tr>
       <td style="padding:8px 10px 0 0;border-top:2px solid #22252a;font-weight:700">Total</td>
       <td style="padding:8px 0 0;border-top:2px solid #22252a;text-align:right;font-weight:700">
@@ -357,7 +379,8 @@ export function emailCliente(r: ReservaValida) {
   </table>
   <p style="margin:0 0 14px">Um colega vai confirmar a disponibilidade e responder-te por telefone ou email.
      Só depois dessa confirmação os artigos ficam guardados em teu nome.</p>
-  <p style="margin:0 0 14px">Não é preciso pagar nada agora — pagas ao balcão quando levantares.</p>
+  ${entregaHtml(r)}
+  <p style="margin:0 0 14px">${r.entrega ? "Não é preciso pagar nada agora. A equipa confirmará o prazo de entrega e a forma de pagamento." : "Não é preciso pagar nada agora — pagas ao balcão quando levantares."}</p>
   <p style="margin:18px 0 0;color:#5a6067;font-size:13px">ProComputers · Maputo</p>
 </div>`;
 

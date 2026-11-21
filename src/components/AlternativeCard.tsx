@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { ProductPrice } from "@/components/ProductPrice";
+import { CompareControl } from "@/components/CompareProducts";
+import { imageFor } from "@/lib/images";
 
 import { Icon } from "@/components/Icon";
 import { ProductThumb } from "@/components/ProductThumb";
-import type { Product } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { formatPrice, refToPath } from "@/lib/product";
 import type { Alternative } from "@/lib/related";
@@ -82,7 +84,7 @@ export function AlternativeCard({
 
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-display text-[17px] font-extrabold tracking-tight tnum">
-              {formatPrice(product.price)}
+              <ProductPrice product={product} />
             </span>
             <span
               className={[
@@ -112,6 +114,7 @@ export function AlternativeCard({
           <Icon name="arrow" className="size-5" strokeWidth={2} />
         </span>
       </Link>
+      <CompareControl product={product} photo={imageFor(product.ref)} />
     </aside>
   );
 }

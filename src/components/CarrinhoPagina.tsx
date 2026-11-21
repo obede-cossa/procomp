@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 
 import { useCarrinho } from "@/components/CarrinhoProvider";
 import { Icon } from "@/components/Icon";
+import { DeliveryMap } from "@/components/DeliveryMap";
+import { cotarEntrega, PROVINCIAS, type ProvinciaId } from "@/lib/delivery";
+import { packSaving, type PackRole } from "@/lib/setup";
 import { QTY_MAX } from "@/lib/carrinho";
 import { t, type Key } from "@/lib/i18n";
 import { formatPrice, refToPath } from "@/lib/product";
@@ -38,6 +41,8 @@ interface Linha {
   unidade?: string | null;
   emStock?: boolean;
   noBalcao?: boolean;
+  role?: PackRole | null;
+  shipsFree?: boolean;
 }
 
 /** Everything the server can answer with, plus the ways the fetch itself fails. */
@@ -56,6 +61,7 @@ type Envio =
   rendering an empty red box. That is how the missing `bot` entry showed up.
 */
 const MENSAGENS: Record<Falha, Key> = {
+  entrega: "reserva.erroEntrega",
   ref: "reserva.erroRef",
   qty: "reserva.erroQty",
   nome: "reserva.erroNome",
@@ -88,6 +94,9 @@ export function CarrinhoPagina() {
   const { itens, alterarQty, remover, limpar, pronto } = useCarrinho();
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [envio, setEnvio] = useState<Envio>({ fase: "parado" });
+  const [delivery, setDelivery] = useState(false);
+  const [provincia, setProvincia] = useState<ProvinciaId>("maputo-cidade");
+
 
   /* Re-validate whenever the set of references changes. Quantity changes do not
      need a round trip — the price per unit is the same. */
@@ -170,6 +179,12 @@ export function CarrinhoPagina() {
     return soma + (l?.preco ?? i.preco) * i.qty;
   }, 0);
 
+  const descontoPack = packSaving(itens.map(item => {
+    const line = fresco(item.ref);
+    return { role: line?.role ?? null, price: line?.preco ?? 0, qty: item.qty };
+  }));
+  const taxaEntrega = delivery && !itens.every(i => fresco(i.ref)?.shipsFree) ? cotarEntrega(provincia)!.taxa : 0;
+
   const indisponiveis = itens.filter((i) => {
     const l = fresco(i.ref);
     return l ? !l.existe || !l.emStock : false;
@@ -177,6 +192,7 @@ export function CarrinhoPagina() {
 
   const precisaTransferencia = itens.some((i) => fresco(i.ref)?.noBalcao === false);
   const aEnviar = envio.fase === "enviar";
+  const totalConfirmado = itens.every(item => fresco(item.ref)?.preco != null);
 
   return (
     <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
@@ -301,6 +317,7 @@ export function CarrinhoPagina() {
                 email: String(dados.get("email") ?? ""),
                 nuit: String(dados.get("nuit") ?? ""),
                 empresa: String(dados.get("empresa") ?? ""),
+                ...(delivery ? { entrega: { provincia, morada: String(dados.get("morada") ?? "") } } : {}),
               }),
             });
             const corpo = await resposta.json();
@@ -322,14 +339,40 @@ export function CarrinhoPagina() {
       >
         <p className="font-display text-[16px] font-bold">{t("carrinho.pedido")}</p>
 
+        <fieldset disabled={aEnviar} className="mt-4">
+          <legend className="text-sm font-semibold">Como quer receber?</legend>
+          <div className="mt-2 flex flex-wrap gap-3 text-sm">
+            <label className="flex items-center gap-2"><input type="radio" name="rececao" checked={!delivery} onChange={() => setDelivery(false)} />Levantar na loja</label>
+            <label className="flex items-center gap-2"><input type="radio" name="rececao" checked={delivery} onChange={() => setDelivery(true)} />Entrega ao domicílio</label>
+          </div>
+          {delivery ? (
+            <div className="mt-3 space-y-3">
+              <label className="flex flex-col gap-1 text-sm" htmlFor="delivery-provincia">Província
+                <select id="delivery-provincia" value={provincia} onChange={(e) => setProvincia(e.target.value as ProvinciaId)} className="rounded-lg border border-line bg-surface-2 p-2 text-ink">
+                  {PROVINCIAS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </label>
+              <DeliveryMap value={provincia} taxa={taxaEntrega} />
+              <label htmlFor="delivery-morada" className="flex flex-col gap-1 text-sm">Morada de entrega
+                <textarea id="delivery-morada" name="morada" required minLength={8} maxLength={300} rows={3} autoComplete="street-address" placeholder="Distrito, bairro, rua, número e ponto de referência" className="rounded-lg border border-line bg-surface-2 p-2 text-ink" />
+              </label>
+            </div>
+          ) : null}
+        </fieldset>
+        <div className="mt-4 space-y-1 text-sm text-ink-2" aria-live="polite">
+          <p className="flex justify-between"><span>Subtotal dos artigos</span><span>{formatPrice(total)}</span></p>
+          {descontoPack > 0 && <p className="flex justify-between text-brand-ink"><span>Desconto pack (15%)</span><strong>−{formatPrice(descontoPack)}</strong></p>}
+          <p className="flex justify-between"><span>{delivery ? "Entrega" : "Levantamento na loja"}</span><span>{taxaEntrega === 0 ? "Grátis" : formatPrice(taxaEntrega)}</span></p>
+        </div>
+
         <div className="mt-3 flex items-baseline justify-between border-y border-line py-3">
-          <span className="text-[13px] text-ink-2">{t("reserva.total")}</span>
+          <span className="text-[13px] text-ink-2">{totalConfirmado ? t("reserva.total") : "Total indicativo"}</span>
           <strong className="font-display text-[20px] font-extrabold tnum">
-            {formatPrice(total)}
+            {formatPrice(total - descontoPack + taxaEntrega)}
           </strong>
         </div>
 
-        {linhas === null ? (
+        {!totalConfirmado ? (
           <p className="mt-2.5 rounded-lg bg-warn-tint px-3 py-2 text-[12.5px] text-warn">
             {t("carrinho.semConfirmacao")}
           </p>
@@ -404,7 +447,7 @@ export function CarrinhoPagina() {
           {aEnviar ? t("reserva.aEnviar") : t("carrinho.pedir")}
         </button>
 
-        <p className="mt-2.5 text-[12px] text-ink-2">{t("carrinho.rodape")}</p>
+        <p className="mt-2.5 text-[12px] text-ink-2">{delivery ? "Pedido sujeito à confirmação de disponibilidade e entrega pela nossa equipa. Não é necessário pagar agora." : t("carrinho.rodape")}</p>
       </form>
     </div>
   );

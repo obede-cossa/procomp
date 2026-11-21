@@ -1,73 +1,17 @@
 import Link from "next/link";
+import { BlackFridayBanner } from "@/components/BlackFridayBanner";
 
-import { HomeHero } from "@/components/HomeHero";
-import type { HeroProduct } from "@/components/HomeHero";
+import { listPublishedProducts } from "@/lib/catalog";
 import { HomeProductRail } from "@/components/HomeProductRail";
-import { Icon, iconForType } from "@/components/Icon";
+import { FlashDeals } from "@/components/FlashDeals";
+import { ShopCategories } from "@/components/ShopCategories";
+import { Icon } from "@/components/Icon";
 import { ProductCard } from "@/components/ProductCard";
 import {
   ApiUnavailableError,
-  listProducts,
-  listProductTypes,
   type Product,
-  type ProductType,
 } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { imageFor } from "@/lib/images";
-import { formatPrice, refToPath } from "@/lib/product";
-
-/**
- * The landing page.
- *
- * Until now `/` was a second copy of the catalogue listing, which is why the
- * photographed-only filter appeared not to work: the newer code lived here and
- * the link went to /produtos, which still had the old version. The listing now
- * lives at /produtos alone, and this is a landing page.
- *
- * Everything on it is real: the counts come from the same facet views the
- * sidebar uses, and the grid is the first twelve articles the shop publishes.
- * No curated "featured" table exists in PHC and inventing one here would be a
- * number nobody could maintain.
- */
-
-const RAIL_TYPES = 8;
-const FETCH_SIZE = 24;
-
-function TypeRail({ types }: { types: ProductType[] }) {
-  if (types.length === 0) return null;
-
-  return (
-    <section>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg font-bold tracking-tight">{t("home.browseTypes")}</h2>
-        <Link href="/produtos" className="text-[13.5px] font-semibold text-brand-ink">
-          {t("home.seeAll")}
-        </Link>
-      </div>
-
-      <ul className="category-grid grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
-        {types.map((type) => (
-          <li key={type.productType} className="contents">
-            <Link
-              href={`/produtos?type=${encodeURIComponent(type.productType)}`}
-              className="flex flex-col items-center gap-1.5 rounded-xl border border-brand-line bg-brand-tint
-                         px-2.5 py-3.5 text-center transition-all hover:-translate-y-0.5
-                         hover:border-brand hover:bg-brand hover:text-on-brand"
-            >
-              <span className="text-brand-ink">
-                <Icon name={iconForType(type.productType)} className="size-7" strokeWidth={1.5} />
-              </span>
-              <span className="text-[12.5px] leading-tight font-semibold">{type.productType}</span>
-              <span className="text-[11px] text-ink-3 tnum">
-                {type.productsInStock} {t("home.itemsShort")}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function Promises() {
   const items = [
@@ -94,46 +38,43 @@ function Promises() {
 }
 
 export default async function HomePage() {
-  let types: ProductType[] = [];
   let products: Product[] = [];
-  let featured: HeroProduct[] = [];
+  let offers: Product[] = [];
+  let catalogUnavailable = false;
 
   try {
-    const [typeList, page] = await Promise.all([
-      listProductTypes(),
-      listProducts({ inStock: true, page: 1, pageSize: FETCH_SIZE }),
-    ]);
-    types = typeList.filter((type) => type.productsInStock > 0).slice(0, RAIL_TYPES);
-    products = page.items.slice(0, 16);
-    featured = page.items.flatMap((product) => {
-      const image = imageFor(product.ref);
-      return image
-        ? [{
-            ref: product.ref,
-            name: product.name,
-            brand: product.brand || product.productType || "ProComputers",
-            price: formatPrice(product.price),
-            image,
-            href: `/produtos/${refToPath(product.ref)}`,
-          }]
-        : [];
-    }).slice(0, 5);
+    const catalog = await listPublishedProducts({ inStock: true, sort: "name" });
+    offers = catalog.filter(p => (p.discountPercent ?? 0) > 0 && p.originalPrice != null && p.originalPrice > p.price)
+      .sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0));
+    products = catalog;
   } catch (error) {
     if (!(error instanceof ApiUnavailableError)) throw error;
-    // The hero and the promises are static copy and still say something useful
-    // with the API down; the grid below simply does not render.
+    catalogUnavailable = true;
   }
 
   return (
     <div className="flex flex-col gap-8">
-      <HomeHero products={featured} />
+      <BlackFridayBanner offers={offers} products={products} />
+      {offers.length > 0 && <FlashDeals products={offers.slice(0, 3)} />}
+      <ShopCategories products={products} />
+      <section id="ofertas" aria-labelledby="ofertas-titulo" className="bf-shelf">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-4">
+          <h2 id="ofertas-titulo" className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Ofertas Black Friday</h2>
+          {offers.length > 0 && <span className="text-sm text-ink-2">{offers.length} {offers.length === 1 ? "artigo em promoção" : "artigos em promoção"}</span>}
+        </div>
+        {offers.length ? (
+          <ul className="bf-grid grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {offers.map(product => <li key={product.ref}><ProductCard product={product} /></li>)}
+          </ul>
+        ) : <p role="status" className="text-sm text-ink-2">{catalogUnavailable ? "Não foi possível carregar as ofertas." : "De momento não há artigos em promoção disponíveis."}</p>}
+      </section>
 
       {products.length > 0 ? (
         <section className="-mx-4 overflow-hidden px-4">
           <div className="mb-1 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold tracking-[.12em] text-accent-ink uppercase">A acontecer agora</p>
-              <h2 className="font-display text-xl font-extrabold tracking-tight">Produtos a passar na montra</h2>
+              
+              <h2 className="font-display text-xl font-extrabold tracking-tight">Na montra</h2>
             </div>
             <Link href="/produtos" className="shrink-0 text-[13px] font-bold text-brand-ink">Ver todos</Link>
           </div>
@@ -141,7 +82,7 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <TypeRail types={types} />
+
 
       {products.length > 0 ? (
         <section>

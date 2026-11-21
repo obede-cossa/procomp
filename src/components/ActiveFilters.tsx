@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { t } from "@/lib/i18n";
+import { departmentBySlug, typeLabel } from "@/lib/departments";
 import { formatPrice } from "@/lib/product";
 import { hasActiveFilters, hrefWith, type CatalogFilters } from "@/lib/filters";
 
@@ -8,6 +9,7 @@ function Chip({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
+      scroll={false}
       className="inline-flex items-center gap-1.5 rounded-full border border-line-strong py-1 pr-2 pl-3 text-xs
                  text-ink-2 transition-colors hover:border-brand"
     >
@@ -49,6 +51,12 @@ export function ActiveFilters({
         <Chip href={hrefWith(filters, { q: undefined })}>“{filters.q}”</Chip>
       ) : null}
 
+      {filters.dept ? (
+        <Chip href={hrefWith(filters, { dept: undefined, types: [], brands: [], original: undefined })}>
+          {departmentBySlug(filters.dept)?.name ?? filters.dept}
+        </Chip>
+      ) : null}
+
       {filters.family ? (
         <Chip href={hrefWith(filters, { family: undefined })}>
           {familyName ?? filters.family}
@@ -59,13 +67,17 @@ export function ActiveFilters({
         </Chip>
       ) : null}
 
-      {filters.brand ? (
-        <Chip href={hrefWith(filters, { brand: undefined })}>{filters.brand}</Chip>
-      ) : null}
+      {filters.types.map((type) => (
+        <Chip key={type} href={hrefWith(filters, { types: filters.types.filter((v) => v !== type) })}>
+          {typeLabel(type)}
+        </Chip>
+      ))}
 
-      {filters.type ? (
-        <Chip href={hrefWith(filters, { type: undefined })}>{filters.type}</Chip>
-      ) : null}
+      {filters.brands.map((brand) => (
+        <Chip key={brand} href={hrefWith(filters, { brands: filters.brands.filter((v) => v !== brand) })}>
+          {brand}
+        </Chip>
+      ))}
 
       {filters.withImage ? (
         <Chip href={hrefWith(filters, { withImage: undefined })}>
@@ -86,7 +98,7 @@ export function ActiveFilters({
       ) : null}
 
       {!filters.inStock ? (
-        <Chip href={hrefWith(filters, { inStock: true })}>{t("filters.showAll")}</Chip>
+        <Chip href={hrefWith(filters, { inStock: true })}>{t("filters.includingOutOfStock")}</Chip>
       ) : null}
 
       <Link

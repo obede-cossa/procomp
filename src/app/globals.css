@@ -1,30 +1,15 @@
 @import "tailwindcss";
 
-/* ============================================================================
-   ProComputers — design tokens
-   ----------------------------------------------------------------------------
-   The palette is the brand's: sage #8CAD56 and purple #7B76AC, with #A8C777
-   and #9B96B8 as their light counterparts.
-
-   Note on the sage: it only reaches ~2.4:1 against white, so it is a FILL, not
-   a text colour. Text on a sage panel is --on-brand (near-black); sage-coloured
-   text on a light ground uses --brand-ink, a darkened derivative that clears
-   4.5:1. Getting this backwards is the one way to make the brand unreadable.
-
-   Light values live on :root, dark values in the media query. Because @theme
-   below is `inline`, Tailwind emits var(--surface) rather than a baked colour,
-   so `bg-surface` follows the theme with no `dark:` twin anywhere in the JSX.
-   The old components' `dark:` classes still work; they are just no longer
-   needed for anything defined here.
-   ========================================================================== */
 :root {
-  --brand: #8cad56;
-  --brand-ink: #55702e; /* sage darkened — for text on a light ground */
-  --brand-tint: #e4efcf;
-  --brand-line: #b7ce8e;
+  --sale: #ff5576;
+  --sale-highlight: #ff7b85;
+  --brand: #a3e635;
+  --brand-ink: #446510; /* sage darkened — for text on a light ground */
+  --brand-tint: #edf9d7;
+  --brand-line: #b0cd83;
   --on-brand: #1b2110; /* sage is light: it takes dark text */
 
-  --accent: #7b76ac;
+  --accent: #6656a0;
   --accent-ink: #55508a;
   --accent-tint: #e5e3f0;
   --on-accent: #ffffff;
@@ -33,11 +18,11 @@
   --ink-2: #5a6067; /* olive-leaning greys, not neutral */
   --ink-3: #8a9099;
 
-  --page: #f3f5ed; /* a visible sage cast around white product cards */
+  --page: #f4f6f9; /* a visible sage cast around white product cards */
   --surface: #ffffff;
-  --surface-2: #eaf0df;
-  --line: #e2e5da;
-  --line-strong: #cbd0c0;
+  --surface-2: #edf0f4;
+  --line: #dde2e8;
+  --line-strong: #bfc8d2;
 
   --ok: #2f7d4f;
   --ok-tint: #e6f2ea;
@@ -64,8 +49,8 @@
    ========================================================================== */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand: #a8c777;
-    --brand-ink: #a8c777;
+    --brand: #b5ed59;
+    --brand-ink: #b5ed59;
     --brand-tint: #242a1b;
     --brand-line: #3c4a28;
     --on-brand: #16180f;
@@ -79,9 +64,9 @@
     --ink-2: #a6ada2;
     --ink-3: #757c74;
 
-    --page: #161814;
-    --surface: #1d201b;
-    --surface-2: #242822;
+    --page: #0a0d12;
+    --surface: #161b22;
+    --surface-2: #202631;
     --line: #30352d;
     --line-strong: #454b41;
 
@@ -90,13 +75,13 @@
     --warn: #e0b461;
     --warn-tint: #2b2416;
     --off: #8a918a;
-    --off-tint: #242822;
+    --off-tint: #202631;
   }
 }
 
 :root[data-theme="dark"] {
-  --brand: #a8c777;
-  --brand-ink: #a8c777;
+  --brand: #b5ed59;
+  --brand-ink: #b5ed59;
   --brand-tint: #242a1b;
   --brand-line: #3c4a28;
   --on-brand: #16180f;
@@ -110,9 +95,9 @@
   --ink-2: #a6ada2;
   --ink-3: #757c74;
 
-  --page: #161814;
-  --surface: #1d201b;
-  --surface-2: #242822;
+  --page: #0a0d12;
+  --surface: #161b22;
+  --surface-2: #202631;
   --line: #30352d;
   --line-strong: #454b41;
 
@@ -121,10 +106,12 @@
   --warn: #e0b461;
   --warn-tint: #2b2416;
   --off: #8a918a;
-  --off-tint: #242822;
+  --off-tint: #202631;
 }
 
 @theme inline {
+  --color-sale: var(--sale);
+  --color-sale-highlight: var(--sale-highlight);
   /*
     Body stays on the system stack — the reasoning below still holds for the
     connections this catalogue is read over. The display face is the one
@@ -179,15 +166,6 @@ html {
   color: var(--ink);
 }
 
-.brand-canvas {
-  background-image:
-    radial-gradient(circle at 4% 18%, color-mix(in srgb, var(--brand) 16%, transparent) 0, transparent 25rem),
-    radial-gradient(circle at 96% 42%, color-mix(in srgb, var(--accent) 14%, transparent) 0, transparent 28rem);
-  background-attachment: fixed;
-}
-
-/* The header always sits on a dark brand gradient, so its controls use one
-   local light-on-dark palette regardless of the selected page theme. */
 .brand-header {
   --surface: #ffffff;
   --surface-2: #f4f5ef;
@@ -273,6 +251,30 @@ h3 {
 /* Prices, unit counts and facet counts all line up in columns. */
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes ai-robot-float {
+  0%, 100% { transform: translateY(1px) rotate(-4deg); }
+  50% { transform: translateY(-2px) rotate(4deg); }
+}
+
+@keyframes ai-robot-blink {
+  0%, 42%, 48%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.15); }
+}
+
+.ai-robot {
+  animation: ai-robot-float 3.5s ease-in-out infinite;
+}
+
+.ai-robot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ai-robot-blink 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-robot, .ai-robot-eyes { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

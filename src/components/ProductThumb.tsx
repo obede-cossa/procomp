@@ -60,13 +60,13 @@ export function ProductThumb({
     <div
       aria-label={t("product.noImage")}
       role="img"
-      className={`relative grid place-items-center bg-surface-2 ${shape}`}
+      className={`branded-placeholder relative grid place-items-center ${shape}`}
     >
       <span
         aria-hidden
         className="absolute aspect-square w-[58%] rounded-full bg-brand/12"
       />
-      <span className="relative flex flex-col items-center gap-1.5 text-brand-ink">
+      <span className="relative flex flex-col items-center gap-1.5 text-lime-300">
         <Icon
           name={iconForType(productType)}
           className={size === "card" ? "size-8" : "size-14"}

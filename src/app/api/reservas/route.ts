@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
+import { cotarEntrega } from "@/lib/delivery";
 
+import { packRole, packSaving } from "@/lib/setup";
+import { shipsFree } from "@/lib/merchandising";
+import { pickupAvailable } from "@/lib/stock";
 import { getProduct } from "@/lib/api";
 import { enviar, mailConfigurado } from "@/lib/mailer";
 import {
@@ -76,7 +80,7 @@ export async function POST(request: Request) {
   const encontrados = await Promise.all(
     body.itens.map(async (item) => ({
       item,
-      detalhe: await getProduct(item.ref.trim()),
+      detalhe: await getProduct(item.ref.trim(), true),
     })),
   );
 
@@ -94,11 +98,15 @@ export async function POST(request: Request) {
       /* `availability` only ever carries pickup-enabled branches — the API
          joins vw_branches on pickup_enabled = 1 — so a row with units means
          this line can be collected today, and its absence means a transfer. */
-      noBalcao: detalhe.availability.some((b) => (b.units ?? 0) > 0),
+      noBalcao: detalhe.availability.some(pickupAvailable),
     });
   }
 
+  const descontoPack = packSaving(itens.map(i => ({ role: packRole(i.produto), price: i.produto.price, qty: i.qty })));
+  const entrega = body.entrega && cotarEntrega(body.entrega.provincia);
+  if (entrega && itens.every(i => shipsFree(i.produto.ref))) entrega.taxa = 0;
   const reserva: ReservaValida = {
+    descontoPack,
     id: novoId(),
     criadoEm: new Date().toISOString(),
     nome: body.nome.trim(),
@@ -106,6 +114,7 @@ export async function POST(request: Request) {
     email: body.email.trim().toLowerCase(),
     nuit: body.nuit?.replace(/\s/g, "") || null,
     itens,
+    ...(entrega && body.entrega ? { entrega: { ...entrega, morada: body.entrega.morada.trim() } } : {}),
   };
 
   // Written before anything is sent, so an SMTP outage costs a notification

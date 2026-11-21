@@ -19,6 +19,10 @@
 
 # production
 /build
+/deployment/phc-api/publish/
+/deployment/phc-api/src/bin/
+/deployment/phc-api/src/obj/
+/deployment/phc-api/*.zip
 
 # misc
 .DS_Store

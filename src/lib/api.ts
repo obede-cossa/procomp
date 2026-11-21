@@ -25,8 +25,10 @@ export interface Product {
   categoryCode?: string | null;
   unit?: string | null;
   barcode?: string | null;
-  /** PHC st.epv1, in meticais. VAT inclusion varies per article. */
+  /** Final shop price in meticais. VAT inclusion varies per article. */
   price: number;
+  originalPrice?: number;
+  discountPercent?: number;
   /** Coarse, company-wide. The per-branch truth is in `availability`. */
   inStock: boolean;
   /** Normalised — TONER, TINTEIRO, PORTÁTIL… Null for about a quarter of the catalogue. */
@@ -59,6 +61,7 @@ export interface BranchAvailability {
 export interface ProductDetail {
   product: Product;
   availability: BranchAvailability[];
+  campaignPickupLevel?: number | null;
 }
 
 export interface Family {
@@ -177,10 +180,10 @@ export async function listProducts(query: ProductQuery = {}): Promise<Page<Produ
   return result ?? { items: [], page: 1, pageSize: query.pageSize ?? 24, hasMore: false, total: 0 };
 }
 
-export async function getProduct(productRef: string): Promise<ProductDetail | null> {
+export async function getProduct(productRef: string, fresh = false): Promise<ProductDetail | null> {
   return get<ProductDetail>(
     `/catalog/products/${encodeURIComponent(productRef)}`,
-    CATALOGUE_REVALIDATE_SECONDS,
+    fresh ? false : CATALOGUE_REVALIDATE_SECONDS,
   );
 }
 

@@ -8,16 +8,20 @@ import type { SortKey } from "@/lib/api";
  */
 export interface CatalogFilters {
   q?: string;
+  /** A shop department slug — see lib/departments.ts. */
+  dept?: string;
+  /** PHC category code. Still honoured for old links; the sidebar uses `dept`. */
   category?: string;
   family?: string;
-  brand?: string;
+  /** Any of these brands. Empty means every brand. */
+  brands: string[];
   /** Undefined means "the default", which is in-stock only. */
   inStock: boolean;
   minPrice?: number;
   maxPrice?: number;
   sort: SortKey;
-  /** Normalised product type, e.g. "TONER". */
-  type?: string;
+  /** Any of these normalised product types, e.g. ["TONER"]. Empty means all. */
+  types: string[];
   /**
    * true = originals only, false = compatibles only, undefined = both.
    * Deliberately three-valued rather than a boolean with a default: in stock there
@@ -28,10 +32,9 @@ export interface CatalogFilters {
   /**
    * True to show only products that have a photograph.
    *
-   * Unlike every other filter here this one is NOT evaluated by the API — the
-   * image manifest lives in the storefront, reading `public/Produtos_Loja`, and
-   * the database knows nothing about it. See `produtos/page.tsx` for how the
-   * page stays correctly paginated anyway, and why this implies in-stock.
+   * The database knows nothing about images — the manifest lives in the
+   * storefront, reading `public/Produtos_Loja` — so this is evaluated in
+   * `lib/catalog.ts` along with the other facets.
    */
   withImage?: boolean;
   page: number;
@@ -43,6 +46,12 @@ function first(value: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   const trimmed = raw?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+/** Repeated params (`brand=HP&brand=DELL`), de-duplicated, blanks dropped. */
+function all(value: string | string[] | undefined): string[] {
+  const raw = Array.isArray(value) ? value : value === undefined ? [] : [value];
+  return [...new Set(raw.map((v) => v.trim()).filter(Boolean))];
 }
 
 function positiveNumber(value: string | string[] | undefined): number | undefined {
@@ -68,10 +77,11 @@ export function parseFilters(params: RawSearchParams): CatalogFilters {
 
   return {
     q: first(params.q),
+    dept: first(params.dept),
     category: first(params.category),
     family: first(params.family),
-    brand: first(params.brand),
-    type: first(params.type),
+    brands: all(params.brand),
+    types: all(params.type),
     original: tristate(params.original),
     withImage: first(params.withImage) === "true" ? true : undefined,
     // Only an explicit "false" opens the whole catalogue. Anything else, including
@@ -88,10 +98,11 @@ export function parseFilters(params: RawSearchParams): CatalogFilters {
 export function toParams(filters: Partial<CatalogFilters>): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
+  if (filters.dept) params.set("dept", filters.dept);
   if (filters.category) params.set("category", filters.category);
   if (filters.family) params.set("family", filters.family);
-  if (filters.brand) params.set("brand", filters.brand);
-  if (filters.type) params.set("type", filters.type);
+  for (const brand of filters.brands ?? []) params.append("brand", brand);
+  for (const type of filters.types ?? []) params.append("type", type);
   if (filters.original !== undefined) params.set("original", String(filters.original));
   if (filters.withImage) params.set("withImage", "true");
   if (filters.inStock === false) params.set("inStock", "false");
@@ -118,14 +129,20 @@ export function hrefWith(
 export function hasActiveFilters(filters: CatalogFilters): boolean {
   return Boolean(
     filters.q ||
+      filters.dept ||
       filters.category ||
       filters.family ||
-      filters.brand ||
-      filters.type ||
+      filters.brands.length ||
+      filters.types.length ||
       filters.withImage ||
       filters.original !== undefined ||
       filters.minPrice !== undefined ||
       filters.maxPrice !== undefined ||
       filters.inStock === false,
   );
+}
+
+/** Adds the value if absent, removes it if present — a checkbox in a link. */
+export function toggle(list: string[], value: string): string[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }

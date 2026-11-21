@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Campanha Black Friday
+
+Na aplicação Next.js, `SHOP_BEST_SELLER_REFS` e `SHOP_FREE_DELIVERY_REFS` aceitam referências completas separadas por vírgulas. A primeira lista identifica os campeões de vendas confirmados pela loja. A segunda dá entrega gratuita em todo o país quando todos os artigos da reserva são elegíveis. As duas listas começam vazias.
+
+Para recomendações de packs via OpenAI, definir `SETUP_AI_MODEL` e `OPENAI_API_KEY` no servidor. A selecção local funciona sem estas variáveis e quando o serviço está indisponível. O desconto extra de 15% é calculado pela loja para cada conjunto completo de portátil em campanha, UPS APC e rato ou mala. A entrega é calculada à parte.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

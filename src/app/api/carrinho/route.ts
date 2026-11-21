@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
 import { ApiUnavailableError, getProduct } from "@/lib/api";
+import { packRole } from "@/lib/setup";
+import { pickupAvailable, stockSummary } from "@/lib/stock";
+import { shipsFree } from "@/lib/merchandising";
 import { ITENS_MAX } from "@/lib/reserva-tipos";
 
 export const runtime = "nodejs";
@@ -31,12 +34,20 @@ export async function POST(request: Request) {
     const linhas = await Promise.all(
       refs.map(async (rawRef: string) => {
         const ref = rawRef.trim();
-        const detalhe = await getProduct(ref);
+        const detalhe = await getProduct(ref, true);
         if (!detalhe) return { ref, existe: false, emStock: false };
 
         const { product, availability } = detalhe;
+        const stock = stockSummary(product.inStock, availability);
         return {
           ref,
+          role: packRole(product),
+          shipsFree: shipsFree(product.ref),
+          desconto: product.discountPercent,
+          publicado: product.published,
+          stockLabel: stock.label,
+          pickupUnits: stock.units,
+          campaignPickupLevel: detalhe.campaignPickupLevel,
           existe: true,
           nome: product.name,
           preco: product.price,
@@ -45,7 +56,7 @@ export async function POST(request: Request) {
           original: product.isOriginal,
           unidade: product.unit,
           emStock: product.inStock,
-          noBalcao: availability.some((branch) => (branch.units ?? 0) > 0),
+          noBalcao: availability.some(pickupAvailable),
         };
       }),
     );

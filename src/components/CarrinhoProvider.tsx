@@ -6,7 +6,7 @@ import {
   adicionar as adicionarItem,
   alterarQty as alterarQtyItem,
   contar,
-  CHAVE,
+  CHAVE, ITENS_MAX, QTY_MAX,
   ler,
   gravar,
   remover as removerItem,
@@ -36,6 +36,7 @@ interface Contexto {
   quantidade: number;
   pronto: boolean;
   adicionar: (item: ItemCarrinho) => void;
+  adicionarPack: (items: ItemCarrinho[]) => boolean;
   alterarQty: (ref: string, qty: number) => void;
   remover: (ref: string) => void;
   limpar: () => void;
@@ -48,6 +49,8 @@ export function CarrinhoProvider({ children }: { children: React.ReactNode }) {
   const [pronto, setPronto] = useState(false);
 
   useEffect(() => {
+    // The server cannot read browser storage. Restore the persisted snapshot after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItens(ler());
     setPronto(true);
 
@@ -71,6 +74,16 @@ export function CarrinhoProvider({ children }: { children: React.ReactNode }) {
     quantidade: contar(itens),
     pronto,
     adicionar: (item) => aplicar(adicionarItem(itens, item)),
+    adicionarPack: (items) => {
+      let next = itens;
+      for (const item of items) {
+        const existing = next.find(line => line.ref.toUpperCase() === item.ref.toUpperCase());
+        if ((!existing && next.length >= ITENS_MAX) || (existing?.qty ?? 0) + item.qty > QTY_MAX) return false;
+        next = adicionarItem(next, item);
+      }
+      aplicar(next);
+      return true;
+    },
     alterarQty: (ref, qty) => aplicar(alterarQtyItem(itens, ref, qty)),
     remover: (ref) => aplicar(removerItem(itens, ref)),
     limpar: () => aplicar([]),

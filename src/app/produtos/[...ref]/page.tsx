@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { SetupPack } from "@/components/SetupPack";
+import { recommendSetup } from "@/lib/setup-recommendation";
+import { stockSummary } from "@/lib/stock";
+import { imageFor } from "@/lib/images";
+import { ProductPrice } from "@/components/ProductPrice";
 import { notFound } from "next/navigation";
 
 import { AlternativeCard } from "@/components/AlternativeCard";
@@ -70,6 +75,7 @@ export default async function ProductPage({
     brand. And allowed to fail on their own: a suggestion rail that cannot load
     must not take down the page the customer actually asked for.
   */
+  const packPromise = recommendSetup(product).catch(() => null);
   let related = NO_RELATED;
   try {
     related = await getRelated(product);
@@ -77,6 +83,8 @@ export default async function ProductPage({
     // Keep NO_RELATED. Every block below renders conditionally.
   }
 
+  const pack = await packPromise;
+  const stock = stockSummary(product.inStock, availability);
   const typeHref = product.productType
     ? `/produtos?type=${encodeURIComponent(product.productType)}`
     : null;
@@ -162,14 +170,9 @@ export default async function ProductPage({
             </div>
           ) : null}
 
-          <p className="text-2xl font-semibold tabular-nums">{formatPrice(product.price)}</p>
+          <p className="text-2xl font-semibold tabular-nums"><ProductPrice product={product} detail /></p>
 
-          <AddToCart
-            productRef={product.ref}
-            name={product.name}
-            price={product.price}
-            brand={product.brand}
-          />
+
 
           {/* "Too expensive? Try this." Immediately under the price, because
               that is where the objection forms. */}
@@ -193,16 +196,14 @@ export default async function ProductPage({
         </div>
       </div>
 
+      {pack && <SetupPack products={pack.map(p => ({ ...p, photo: imageFor(p.ref) || undefined }))} />}
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold tracking-wide uppercase">
           {t("availability.title")}
         </h2>
 
-        {availability.length === 0 ? (
-          <p className="text-sm text-ink-2">
-            {t("availability.none")}
-          </p>
-        ) : (
+        <p className={product.inStock ? "stock-pill" : "text-sm text-ink-2"}>{stock.label}</p>
+        {availability.length > 0 && (
           <ul className="flex flex-col gap-2">
             {availability.map((branch) => (
               <li
@@ -276,6 +277,16 @@ export default async function ProductPage({
           <ExploreChip href="/produtos" label={t("nav.allProducts")} />
         </div>
       </section>
+      <aside aria-label="Reservar artigo" className="bf-buybar">
+        <div className="min-w-0"><span className="hidden truncate text-xs text-ink-2 sm:block">{product.name}</span>
+          <strong className="whitespace-nowrap font-display text-lg tnum">{formatPrice(product.price)}</strong></div>
+          <AddToCart
+            productRef={product.ref}
+            name={product.name}
+            price={product.price}
+            brand={product.brand}
+          />
+      </aside>
     </article>
   );
 }

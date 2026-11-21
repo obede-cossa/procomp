@@ -12,6 +12,8 @@
  * no process, no imports at all.
  */
 
+import { cotarEntrega } from "@/lib/delivery";
+
 export interface ItemPedido {
   ref: string;
   qty: number;
@@ -25,6 +27,7 @@ export interface ReservaInput {
   telefone: string;
   email: string;
   nuit?: string;
+  entrega?: { provincia: string; morada: string };
   /** Honeypot. A real person never fills this in; a bot fills in everything. */
   empresa?: string;
 }
@@ -36,6 +39,7 @@ export type ReservaErro =
   | "telefone"
   | "email"
   | "nuit"
+  | "entrega"
   | "bot"
   | "limite"
   | "indisponivel";
@@ -71,6 +75,12 @@ export function normalizarTelefone(raw: string): string | null {
  * happens in a browser is decoration.
  */
 export function validar(input: ReservaInput): ReservaErro | null {
+  if (!input || typeof input !== "object") return "ref";
+  if (input.entrega !== undefined && (
+    !input.entrega || !cotarEntrega(input.entrega.provincia) ||
+    typeof input.entrega.morada !== "string" || input.entrega.morada.trim().length < 8 ||
+    input.entrega.morada.trim().length > 300
+  )) return "entrega";
   if (input.empresa && input.empresa.trim() !== "") return "bot";
 
   if (!Array.isArray(input.itens) || input.itens.length === 0) return "ref";

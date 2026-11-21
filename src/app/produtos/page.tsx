@@ -1,49 +1,21 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CatalogSkeleton } from "@/components/CatalogSkeleton";
 import { Suspense } from "react";
 
 import { ActiveFilters } from "@/components/ActiveFilters";
 import { FilterPanel } from "@/components/FilterPanel";
 import { Pagination } from "@/components/Pagination";
 import { ProductCard } from "@/components/ProductCard";
+import { QuickFilters } from "@/components/QuickFilters";
 import { SearchBox } from "@/components/SearchBox";
 import { SortSelect } from "@/components/SortSelect";
-import { hasImage } from "@/lib/images";
-import {
-  ApiUnavailableError,
-  listBrands,
-  listCategories,
-  listProducts,
-  listProductTypes,
-  type Product,
-} from "@/lib/api";
-import { parseFilters, toParams, type CatalogFilters, type RawSearchParams } from "@/lib/filters";
+import { ApiUnavailableError, listCategories } from "@/lib/api";
+import { browseCatalog } from "@/lib/catalog";
+import { hrefWith, parseFilters, toParams, type RawSearchParams } from "@/lib/filters";
 import { t, tn } from "@/lib/i18n";
 
 const PAGE_SIZE = 24;
-const IMAGE_SCAN_SIZE = 200;
-
-async function photographedProducts(filters: CatalogFilters) {
-  const query = { ...filters, inStock: true, pageSize: IMAGE_SCAN_SIZE };
-  const first = await listProducts({ ...query, page: 1 });
-  const pageCount = Math.ceil(first.total / IMAGE_SCAN_SIZE);
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
-      listProducts({ ...query, page: index + 2 }),
-    ),
-  );
-  const photographed: Product[] = [first, ...rest]
-    .flatMap((page) => page.items)
-    .filter((product) => hasImage(product.ref));
-  const start = (filters.page - 1) * PAGE_SIZE;
-
-  return {
-    items: photographed.slice(start, start + PAGE_SIZE),
-    page: filters.page,
-    pageSize: PAGE_SIZE,
-    hasMore: start + PAGE_SIZE < photographed.length,
-    total: photographed.length,
-  };
-}
 
 function Panel({ tone, title, body }: { tone: "empty" | "error"; title: string; body?: string }) {
   const styles =
@@ -64,23 +36,23 @@ export default async function ProductsPage({
 }: {
   searchParams: Promise<RawSearchParams>;
 }) {
-  const filters = parseFilters(await searchParams);
+  const params = await searchParams;
+  return <Suspense key={JSON.stringify(params)} fallback={<CatalogSkeleton />}>
+    <CatalogResults params={params} />
+  </Suspense>;
+}
+
+async function CatalogResults({ params }: { params: RawSearchParams }) {
+  const filters = parseFilters(params);
 
   let result;
   let categories;
-  let brands;
-  let types;
 
   try {
-    // Facets and the page load together — they are independent queries and
-    // serialising them would double the time to first paint for no reason.
-    [result, categories, brands, types] = await Promise.all([
-      filters.withImage
-        ? photographedProducts(filters)
-        : listProducts({ ...filters, pageSize: PAGE_SIZE }),
-      listCategories(),
-      listBrands(),
-      listProductTypes(),
+    // PHC categories are only needed to name an old ?category= link.
+    [result, categories] = await Promise.all([
+      browseCatalog(filters, PAGE_SIZE),
+      filters.category || filters.family ? listCategories() : Promise.resolve([]),
     ]);
   } catch (error) {
     if (error instanceof ApiUnavailableError) {
@@ -110,50 +82,120 @@ export default async function ProductsPage({
 
   const category = categories.find((c) => c.code === filters.category);
   const family = category?.families.find((f) => f.code === filters.family);
+  const department = result.department;
+
+  const heading = department
+    ? filters.brands.length === 1
+      ? `${department.name} ${filters.brands[0]}`
+      : department.name
+    : filters.q
+      ? `${t("search.resultsFor")} “${filters.q}”`
+      : filters.brands.length === 1
+        ? filters.brands[0]
+        : t("list.allProducts");
+
+  /* An empty grid should always offer a way out that is not the back button:
+     widen the narrowest thing first, then everything. */
+  const escapes: Array<{ href: string; label: string }> = [];
+  if (filters.brands.length > 0 && department) {
+    escapes.push({
+      href: hrefWith(filters, { brands: [] }),
+      label: t("list.allBrandsIn").replace("{d}", department.name),
+    });
+  }
+  if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+    escapes.push({
+      href: hrefWith(filters, { minPrice: undefined, maxPrice: undefined }),
+      label: t("list.anyPrice"),
+    });
+  }
+  if (filters.inStock) {
+    escapes.push({ href: hrefWith(filters, { inStock: false }), label: t("list.includeOutOfStock") });
+  }
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Suspense>
-          <SearchBox />
-        </Suspense>
-        <SortSelect filters={filters} />
+      <div className="flex flex-col gap-1">
+        <nav
+          aria-label={t("product.breadcrumb")}
+          className="flex flex-wrap items-center gap-1 text-xs text-ink-3"
+        >
+          <Link href="/" className="hover:text-ink hover:underline">
+            {t("nav.home")}
+          </Link>
+          <span aria-hidden>›</span>
+          <Link href="/produtos" className="hover:text-ink hover:underline">
+            {t("nav.products")}
+          </Link>
+          {department ? (
+            <>
+              <span aria-hidden>›</span>
+              <Link
+                href={`/produtos?dept=${department.slug}`}
+                className="hover:text-ink hover:underline"
+              >
+                {department.name}
+              </Link>
+            </>
+          ) : null}
+        </nav>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{heading}</h1>
       </div>
 
-      <ActiveFilters
-        filters={filters}
-        categoryName={category?.name ?? undefined}
-        familyName={family?.name ?? undefined}
-      />
+      <QuickFilters filters={filters} view={result} />
 
-      <div className="flex flex-col gap-8 lg:flex-row">
-        <FilterPanel
-          categories={categories}
-          brands={brands}
-          types={types}
-          filters={filters}
-        />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+        <FilterPanel filters={filters} view={result} />
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="text-sm font-medium tabular-nums">
-              {tn("list.oneResult", "list.results", result.total)}
-            </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-500">
-              {filters.inStock ? t("list.showingInStock") : t("list.showingAll")}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-sm font-semibold tabular-nums">
+                {tn("list.oneResult", "list.results", result.total)}
+              </p>
+              <p className="text-xs text-ink-3">
+                {filters.inStock ? t("list.showingInStock") : t("list.showingAll")}
+              </p>
+            </div>
+            <SortSelect filters={filters} />
           </div>
 
+          <ActiveFilters
+            filters={filters}
+            categoryName={category?.name ?? undefined}
+            familyName={family?.name ?? undefined}
+          />
+
           {result.items.length === 0 ? (
-            <Panel
-              tone="empty"
-              title={t("list.empty")}
-              body={filters.withImage ? t("list.emptyNoPhoto") : filters.inStock ? t("filters.showAll") : t("list.emptyHint")}
-            />
+            <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-line-strong px-6 py-14 text-center">
+              <div>
+                <p className="text-sm font-medium">{t("list.empty")}</p>
+                <p className="mt-1 text-sm text-ink-3">
+                  {filters.withImage ? t("list.emptyNoPhoto") : t("list.emptyTry")}
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {escapes.map((escape) => (
+                  <Link
+                    key={escape.href}
+                    href={escape.href}
+                    className="rounded-full border border-line-strong px-3 py-1.5 text-sm hover:border-brand"
+                  >
+                    {escape.label}
+                  </Link>
+                ))}
+                <Link
+                  href="/produtos"
+                  className="rounded-full bg-brand px-3 py-1.5 text-sm text-white"
+                >
+                  {t("filters.clearAll")}
+                </Link>
+              </div>
+            </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="bf-grid grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {result.items.map((product) => (
-                <li key={product.ref} className="contents">
+                <li key={product.ref}>
                   <ProductCard product={product} />
                 </li>
               ))}
@@ -164,7 +206,7 @@ export default async function ProductsPage({
             page={result.page}
             hasMore={result.hasMore}
             total={result.total}
-            pageSize={result.pageSize || PAGE_SIZE}
+            pageSize={result.pageSize}
             params={toParams({ ...filters, page: 1 })}
           />
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProductPrice } from "@/components/ProductPrice";
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/Icon";
@@ -9,7 +10,9 @@ export interface HeroProduct {
   ref: string;
   name: string;
   brand: string;
-  price: string;
+  price: number;
+  originalPrice?: number;
+  discountPercent?: number;
   image: string;
   href: string;
 }
@@ -61,11 +64,11 @@ export function HomeHero({ products }: { products: HeroProduct[] }) {
                   {product.brand}
                 </span>
               </div>
-              <h1 className="line-clamp-4 max-w-[14ch] font-display text-[clamp(2rem,4.6vw,3.6rem)] leading-[1.01] font-extrabold tracking-[-.04em]">
+              <h1 className="line-clamp-4 max-w-[16ch] font-display text-[clamp(1.7rem,4.1vw,3.2rem)] leading-[1.04] font-extrabold tracking-[-.035em]">
                 {product.name}
               </h1>
-              <p className="mt-5 font-display text-[clamp(1.45rem,3vw,2.35rem)] font-extrabold tracking-tight text-white">
-                {product.price}
+              <p className="mt-4 font-display text-[clamp(1.25rem,2.6vw,2rem)] font-extrabold tracking-tight text-white">
+                <ProductPrice product={product} />
               </p>
               <Link
                 href={product.href}
@@ -76,14 +79,14 @@ export function HomeHero({ products }: { products: HeroProduct[] }) {
               </Link>
             </div>
 
-            <div className="pointer-events-none absolute right-0 bottom-0 h-[18rem] w-[92%] sm:h-[21rem] sm:w-[78%] lg:relative lg:h-full lg:w-full">
-              <div className="absolute inset-3 overflow-hidden rounded-tl-[4rem] bg-white shadow-2xl lg:inset-y-7 lg:right-7 lg:left-0 lg:rounded-[3.5rem]">
-                {/* Product photography is supplied by the local PHC image manifest. */}
+            <div className="pointer-events-none absolute right-0 bottom-0 h-[18rem] w-[96%] sm:h-[22rem] sm:w-[82%] lg:relative lg:h-full lg:w-full">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,rgba(255,255,255,.32)_0%,rgba(255,255,255,.12)_34%,transparent_69%)] lg:inset-y-3 lg:right-2 lg:left-0">
+                {/* Transparent product cutouts keep the photography integrated with each slide. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={product.image}
                   alt={product.name}
-                  className="absolute inset-0 size-full object-contain p-2 sm:p-4 lg:p-5"
+                  className="absolute inset-0 size-full scale-[1.08] object-contain p-1 drop-shadow-[0_28px_30px_rgba(0,0,0,.38)] sm:scale-110 lg:scale-[1.16] lg:p-2"
                 />
               </div>
               <div className="absolute top-0 right-2 grid size-20 place-items-center rounded-full bg-accent font-display text-center text-[10px] font-extrabold leading-tight text-white uppercase shadow-xl sm:size-24">
