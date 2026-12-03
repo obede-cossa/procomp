@@ -1,0 +1,20 @@
+services:
+  storefront:
+    build:
+      context: .
+      args:
+        PHC_API_BASE_URL: ${PHC_API_BASE_URL:?Set PHC_API_BASE_URL in .env}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    env_file:
+      - .env
+    environment:
+      PHC_API_BASE_URL: ${PHC_API_BASE_URL:?Set PHC_API_BASE_URL in .env}
+      RESERVAS_LOG: /app/data/reservas.jsonl
+    volumes:
+      - reservations:/app/data
+
+volumes:
+  reservations:
+    name: procomp_reservations
