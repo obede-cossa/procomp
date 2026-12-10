@@ -19,6 +19,8 @@ export type IconName =
   | "moon"
   | "monitor"
   | "spark"
+  | "gift"
+  | "apple"
   | "store"
   | "clock"
   | "user"
@@ -42,6 +44,8 @@ export type IconName =
   | "box";
 
 const PATHS: Record<IconName, React.ReactNode> = {
+  apple: <path fill="currentColor" stroke="none" d="M17.1 2c.2 1.4-.5 2.8-1.4 3.7-.8.9-2.1 1.5-3.3 1.4-.2-1.3.5-2.6 1.3-3.5.9-.9 2.3-1.6 3.4-1.6ZM19.8 16.8c-.4 1-1 2.2-1.8 3.2-.7 1-1.6 2-2.8 2-1.1 0-1.6-.7-3-.7s-2 .7-3 .7c-1.2 0-2.1-1.1-2.9-2.2C4.2 17 2.8 12.5 4.8 9.4 5.7 8 7.1 7.1 8.8 7.1c1.2 0 2.3.8 3.1.8.8 0 2.2-1 3.7-.9 1.6.1 2.9.8 3.8 2-3.2 1.9-2.7 6.4.4 7.8Z" />,
+  gift: <><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v9h14v-9M12 8v13M12 8H9a3 3 0 1 1 3-3v3Zm0 0h3a3 3 0 1 0-3-3v3Z" /></>,
   search: (
     <>
       <circle cx="10.5" cy="10.5" r="6.8" />

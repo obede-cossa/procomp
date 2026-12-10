@@ -20,7 +20,9 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
-## Campanha Black Friday
+## Campanha Natal & Ano Novo 2026
+
+Para apresentar «Entrega antes do Natal», incluir apenas as referências com prazo confirmado em `SHOP_CHRISTMAS_DELIVERY_REFS`, separadas por vírgulas. O selo aplica-se a artigos em stock até ao início do dia 25 de Dezembro em Maputo.
 
 Na aplicação Next.js, `SHOP_BEST_SELLER_REFS` e `SHOP_FREE_DELIVERY_REFS` aceitam referências completas separadas por vírgulas. A primeira lista identifica os campeões de vendas confirmados pela loja. A segunda dá entrega gratuita em todo o país quando todos os artigos da reserva são elegíveis. As duas listas começam vazias.
 

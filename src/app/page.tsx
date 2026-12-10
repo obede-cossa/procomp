@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { BlackFridayBanner } from "@/components/BlackFridayBanner";
+import Image from "next/image";
+import { HolidayBanner } from "@/components/HolidayBanner";
+import { GiftGuide } from "@/components/GiftGuide";
 
 import { listPublishedProducts } from "@/lib/catalog";
 import { HomeProductRail } from "@/components/HomeProductRail";
@@ -54,12 +56,27 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <BlackFridayBanner offers={offers} products={products} />
+      <HolidayBanner offers={offers} products={products} />
+      <GiftGuide />
+      <section aria-labelledby="festas-som">
+        <h2 id="festas-som" className="mb-4 font-display text-2xl font-extrabold tracking-tight">Especial Festas &amp; Som</h2>
+        <div className="party-posters">
+          {[
+            { image: "jbl-natal", title: "Aumente o volume deste Natal." },
+            { image: "jbl-festa", title: "A festa começa aqui." },
+          ].map(poster => <Link key={poster.image} href="/produtos?q=JBL&type=COLUNAS"
+            aria-label={`${poster.title} Ver colunas JBL em stock`}>
+            <Image src={`/campanhas/${poster.image}.webp`} alt={poster.title} width={1200} height={1200}
+              sizes="(max-width: 640px) 100vw, (max-width: 1152px) 50vw, 552px" />
+            <span>Ver colunas JBL <Icon name="arrow" className="size-4" /></span>
+          </Link>)}
+        </div>
+      </section>
       {offers.length > 0 && <FlashDeals products={offers.slice(0, 3)} />}
       <ShopCategories products={products} />
       <section id="ofertas" aria-labelledby="ofertas-titulo" className="bf-shelf">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-4">
-          <h2 id="ofertas-titulo" className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Ofertas Black Friday</h2>
+          <h2 id="ofertas-titulo" className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Ofertas de Fim de Ano</h2>
           {offers.length > 0 && <span className="text-sm text-ink-2">{offers.length} {offers.length === 1 ? "artigo em promoção" : "artigos em promoção"}</span>}
         </div>
         {offers.length ? (

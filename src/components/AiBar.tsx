@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { t } from "@/lib/i18n";
 
-const prompts = ["ai.promptToner", "ai.promptBudget", "ai.promptSpeaker", "ai.promptDifference"] as const;
+const prompts = ["ai.promptBudget", "ai.promptSpeaker"] as const;
 
 export function AiBar() {
   const [value, setValue] = useState("");
@@ -16,7 +16,7 @@ export function AiBar() {
         <Icon name="spark" className="size-5 text-lime-300" />{t("ai.title")}
       </label>
       <input id="ai-ask" type="text" required value={value} onChange={e => { setValue(e.target.value); setSubmitted(false); }}
-        placeholder="Que toner serve na minha HP?" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-400" />
+        placeholder={t("ai.placeholder")} className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-300" />
       <button type="submit" aria-label={t("ai.ask")} className="grid size-8 shrink-0 place-items-center rounded-full bg-lime-300 text-black"><Icon name="arrow" className="size-4" /></button>
     </form>
     <div className="bf-prompts">{prompts.map(key => <button type="button" key={key} onClick={() => { setValue(t(key)); setSubmitted(true); }}>{t(key)}</button>)}</div>

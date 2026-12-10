@@ -13,7 +13,7 @@ import { ThemeScript } from "@/components/ThemeScript";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { t } from "@/lib/i18n";
 import "./globals.css";
-import "./black-friday.css";
+import "./storefront.css";
 
 const archivo = localFont({
   src: "../../public/fonts/archivo-latin.woff2",
@@ -29,7 +29,8 @@ export const metadata: Metadata = {
 
 /** The nav strip. Slugs are the shop departments in lib/departments.ts. */
 const NAV: Array<{ label: string; href: string; icon: IconName }> = [
-  { icon: "tag", label: "Black Friday", href: "/#ofertas" },
+  { icon: "gift", label: "Natal & Ano Novo", href: "/#ofertas" },
+  { icon: "apple", label: "Apple", href: "/apple" },
   { icon: "box", label: t("nav.all"), href: "/produtos" },
   { icon: "laptop", label: t("nav.laptops"), href: "/produtos?dept=laptops" },
   { icon: "phone", label: t("nav.phones"), href: "/produtos?dept=celulares" },

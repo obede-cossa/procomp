@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Product } from "@/lib/api";
+import { CHRISTMAS, NEW_YEAR } from "@/lib/holiday";
 import { formatPrice, refToPath } from "@/lib/product";
 
 interface LiveLine { ref: string; existe: boolean; emStock?: boolean; publicado?: boolean; desconto?: number; preco?: number; stockLabel?: string; pickupUnits?: number | null; campaignPickupLevel?: number | null }
@@ -11,7 +12,9 @@ function FlashStock({ line }: { line?: LiveLine }) {
   const units = line?.pickupUnits ?? line?.campaignPickupLevel;
   if (units == null || units < 1) return <small>{line?.stockLabel ?? "A confirmar stock por filial"}</small>;
   const label = units === 1 ? "Resta 1 unidade" : units < 5 ? `Restam ${units} unidades` : "5 ou mais unidades";
-  return <><small>{label} para levantamento</small>
+  const now = new Date().getTime();
+  const urgency = units < 5 && now < NEW_YEAR ? (now < CHRISTMAS ? "Últimas unidades para o Natal! " : "Últimas unidades para o fim de ano! ") : "";
+  return <><small>{urgency}{label} para levantamento</small>
     <meter aria-label="Stock para levantamento, escala até 5 unidades" min={0} max={5} value={Math.min(5, units)} /></>;
 }
 
@@ -40,7 +43,7 @@ export function FlashDeals({ products }: { products: Product[] }) {
     return [{ p, fresh }];
   });
   if (!deals.length) return null;
-  return <section className="flash-strip"><header><h2>Ofertas relâmpago</h2><span>Consulta de stock a cada 45 s</span></header>
+  return <section className="flash-strip"><header><h2>Ofertas relâmpago</h2><span>Levantamento em Maputo ou Pemba · Stock por filial a cada 45 s</span></header>
     <ul>{deals.map(({ p, fresh }) => <li key={p.ref}><Link href={`/produtos/${refToPath(p.ref)}`}>
       <span className="flash-price">{formatPrice(fresh?.preco ?? p.price)} <b>−{fresh?.desconto ?? p.discountPercent}%</b></span>
       <strong>{p.name}</strong>
