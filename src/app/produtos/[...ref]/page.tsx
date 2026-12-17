@@ -111,7 +111,7 @@ export default async function ProductPage({
           </>
         ) : null}
         <span aria-hidden className="text-ink-3">/</span>
-        <span className="truncate font-medium text-ink">{product.ref}</span>
+        <span aria-current="page" className="truncate font-medium text-ink">{product.name}</span>
       </nav>
 
       {/* Out of scope for this change, but it was broken: the arbitrary grid
@@ -135,11 +135,9 @@ export default async function ProductPage({
                 {product.brand}
               </span>
             ) : null}
-            {/* Product type before family: "TONER" means something to a
-                customer, "COMPATIVEL" or "ACESSÓRIOS" does not. */}
-            {product.productType ?? product.familyName ? (
+            {product.productType ? (
               <span className="text-xs font-medium tracking-wide text-ink-2 uppercase">
-                {product.productType ?? product.familyName}
+                {product.productType}
               </span>
             ) : null}
           </div>
@@ -183,16 +181,11 @@ export default async function ProductPage({
             />
           ) : null}
 
-          <dl className="max-w-sm">
-            <Field label={t("product.reference")} value={product.ref} />
-            {product.barcode ? (
-              <Field label={t("product.barcode")} value={product.barcode} />
-            ) : null}
-            {product.unit ? <Field label={t("product.unit")} value={product.unit} /> : null}
-            {product.familyCode ? (
-              <Field label={t("product.family")} value={product.familyCode} />
-            ) : null}
-          </dl>
+          {product.unit ? (
+            <dl className="max-w-sm">
+              <Field label={t("product.unit")} value={product.unit} />
+            </dl>
+          ) : null}
         </div>
       </div>
 
