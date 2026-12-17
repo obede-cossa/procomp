@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) { @slot; }
+  }
+}
+
 :root {
   --sale: #ff5576;
   --sale-highlight: #ff7b85;
@@ -32,23 +39,8 @@
   --off-tint: #f1f3ec;
 }
 
-/*
-   Three states, not two. An explicit choice stamps data-theme on <html>; the
-   default "system" setting stamps nothing, and only prefers-color-scheme
-   separates light from dark there.
-
-     :root                                  the complete light palette
-     @media dark + :not([data-theme=light]) system dark, unless light was chosen
-     :root[data-theme="dark"]               the toggle wins over a light OS
-
-   The dark values are written twice on purpose. CSS has no way to share a
-   declaration block between a media query and a plain selector, and the
-   alternative — defining a colour only inside one of those blocks — is the
-   classic unreadable-artifact bug: in the un-stamped state it never applies and
-   the page renders one theme's text on the other theme's ground.
-   ========================================================================== */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+:root {
+  @variant dark {
     --brand: #b5ed59;
     --brand-ink: #b5ed59;
     --brand-tint: #242a1b;
@@ -77,36 +69,6 @@
     --off: #8a918a;
     --off-tint: #202631;
   }
-}
-
-:root[data-theme="dark"] {
-  --brand: #b5ed59;
-  --brand-ink: #b5ed59;
-  --brand-tint: #242a1b;
-  --brand-line: #3c4a28;
-  --on-brand: #16180f;
-
-  --accent: #9b96b8;
-  --accent-ink: #9b96b8;
-  --accent-tint: #24232c;
-  --on-accent: #1a1926;
-
-  --ink: #eceee8;
-  --ink-2: #a6ada2;
-  --ink-3: #757c74;
-
-  --page: #0a0d12;
-  --surface: #161b22;
-  --surface-2: #202631;
-  --line: #30352d;
-  --line-strong: #454b41;
-
-  --ok: #7fc79b;
-  --ok-tint: #1b2a21;
-  --warn: #e0b461;
-  --warn-tint: #2b2416;
-  --off: #8a918a;
-  --off-tint: #202631;
 }
 
 @theme inline {
