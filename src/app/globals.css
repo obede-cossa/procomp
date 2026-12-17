@@ -167,12 +167,42 @@ html {
 }
 
 .brand-header {
-  --surface: #ffffff;
-  --surface-2: #f4f5ef;
-  --line: #dfe3d7;
-  --ink: #22252a;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.14);
+  --ink: #f3f4f6;
   --ink-2: rgba(255, 255, 255, 0.78);
-  --ink-3: #767c73;
+  --ink-3: #9ca3af;
+  --brand: #a3e635;
+  --brand-tint: rgba(163, 230, 53, 0.22);
+  --nav-edge: #0d1017;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  flex: none;
+  /* Reserve the strip's place so its animation cannot move the page under the shopper. */
+  margin-bottom: 40px;
+  background: rgba(18, 22, 31, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+#store-categories {
+  position: absolute;
+  inset: 100% 0 auto;
+  max-height: 40px;
+  overflow: hidden;
+  background: var(--nav-edge);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
+  opacity: 1;
+  transition: max-height 250ms ease, opacity 250ms ease;
+}
+
+#store-categories[inert] {
+  max-height: 0;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #store-categories { transition: none; }
 }
 
 .hero-stage::after {

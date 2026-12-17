@@ -29,7 +29,7 @@
   border-color: #ef4444;
   box-shadow: 0 0 .65rem #ef444432;
 }
-.bf-hero, .bf-shelf, .bf-ai { scroll-margin-top: 8rem; }
+.bf-hero, .bf-shelf, .bf-ai, #festas-som { scroll-margin-top: 7rem; }
 .bf-hero {
   --lime: #a3e635;
   position: relative;
@@ -214,10 +214,9 @@
   .bf-buybar { flex-wrap: wrap; gap: .3rem; }
   .bf-buybar > :last-child { max-width: none; width: 100%; }
   .bf-nav { padding-inline: .75rem; }
-  .bf-hero, .bf-shelf, .bf-ai { scroll-margin-top: 1rem; }
 }
-.category-nav { max-width:72rem; margin:auto; display:flex; align-items:center; gap:.2rem; padding-inline:.6rem; }
-.category-nav .bf-nav { flex:1; min-width:0; gap:.32rem; padding-inline:.25rem; }
+.category-nav { height:40px; max-width:72rem; margin:auto; display:flex; align-items:center; gap:.2rem; padding-inline:.6rem; }
+.category-nav .bf-nav { flex:1; min-width:0; gap:.32rem; padding:.2rem .25rem; }
 .category-nav .bf-nav a { padding-inline:.53rem; }
 .category-nav > button { flex:none; border:1px solid #84925d; color:#ddff9c; border-radius:50%; padding:.4rem; background:#172016; }
 .category-nav > button:last-child { position:relative; }
@@ -226,9 +225,7 @@
   width:1.25rem; pointer-events:none; background:linear-gradient(to left,var(--nav-edge,#0a0d12),transparent);
 }
 .bf-nav a[href="/apple"] { color:#f5f5f7; border-color:#8a8a90; }
-body:has(.apple-showroom) .brand-header { background:#050505; --nav-edge:#050505; }
 body:has(.apple-showroom) .bf-nav a[href="/apple"] { background:white; color:#141414; border-color:white; }
-body:has(.apple-showroom) .bf-nav a:first-child { background:transparent; border-color:#ffffff35; box-shadow:none; color:#eee; }
 .party-posters, .apple-features { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(.65rem,1.5vw,1.1rem); }
 .party-posters a { overflow:hidden; border-radius:1.1rem; background:#450a0a; color:white; }
 .party-posters img, .apple-editorial img { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
@@ -265,7 +262,6 @@ body:has(.apple-showroom) .bf-nav a:first-child { background:transparent; border
 }
 @media (max-width:640px) {
   .party-posters { grid-template-columns:1fr; }
-  .apple-stock { scroll-margin-top:1rem; }
 }
 .hero-bento {
   display:grid; grid-template:repeat(2,minmax(0,1fr))/1.4fr 1fr; gap:.5rem;

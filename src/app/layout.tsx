@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
-import { Suspense } from "react";
 
 import { CarrinhoProvider } from "@/components/CarrinhoProvider";
 import { CategoryNav } from "@/components/CategoryNav";
 import { CompareProvider } from "@/components/CompareProducts";
-import { CartBadge } from "@/components/CartBadge";
 import { Icon, type IconName } from "@/components/Icon";
-import { SearchBox } from "@/components/SearchBox";
+import { StoreHeader } from "@/components/StoreHeader";
 import { ThemeScript } from "@/components/ThemeScript";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { t } from "@/lib/i18n";
 import "./globals.css";
 import "./storefront.css";
@@ -70,45 +67,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           the browser bundle.
         */}
         <CarrinhoProvider><CompareProvider>
-          <header className="brand-header relative z-40 bg-[#0a0d12] text-white sm:sticky sm:top-0">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:flex-nowrap sm:justify-start sm:px-4 sm:py-3">
-              <Link href="/" className="flex shrink-0 items-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/procomputers-logo-white.png"
-                  alt="ProComputers — Tecnologia mais à frente"
-                  className="h-9 w-36 object-contain object-left sm:h-11 sm:w-[clamp(9rem,20vw,13rem)]"
-                />
-              </Link>
-
-              <div className="order-3 min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
-                <Suspense>
-                  <SearchBox />
-                </Suspense>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-0.5">
-                <span className="hidden sm:contents"><ThemeToggle /></span>
-                <Link
-                  href="/produtos"
-                  aria-label={t("nav.account")}
-                  className="hidden size-9 place-items-center rounded-[10px] text-white/75 hover:bg-white/15 hover:text-white sm:grid"
-                >
-                  <Icon name="user" />
-                </Link>
-                <CartBadge />
-              </div>
-            </div>
-
-            {/* Scrolls sideways on a phone rather than wrapping to three rows. */}
-            <nav aria-label={t("nav.categories")} className="border-t border-white/10">
-              <CategoryNav>
-                {NAV.map(item => <Link key={item.href} href={item.href}><Icon name={item.icon} className="size-4" />{item.label}</Link>)}
-                <Link href="/entregas"><Icon name="store" className="size-4" />Entregas e mapa</Link>
-                <Link href="/#assistente"><Icon name="spark" className="size-4" />{t("ai.title")}</Link>
-              </CategoryNav>
-            </nav>
-          </header>
+          <StoreHeader>
+            <CategoryNav>
+              {NAV.map(item => <Link key={item.href} href={item.href}><Icon name={item.icon} className="size-4" />{item.label}</Link>)}
+              <Link href="/entregas"><Icon name="store" className="size-4" />Entregas e mapa</Link>
+              <Link href="/#assistente"><Icon name="spark" className="size-4" />{t("ai.title")}</Link>
+            </CategoryNav>
+          </StoreHeader>
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
 
